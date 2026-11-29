@@ -1,0 +1,331 @@
+cmake_minimum_required(VERSION 3.24)
+
+# Single source of truth for the version: include/cysokl/types/Version.h
+file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/include/cysokl/types/Version.h" _cysokl_version_lines
+     REGEX "^#define CYSOKL_VERSION_(MAJOR|MINOR|PATCH) [0-9]+$")
+foreach(_line IN LISTS _cysokl_version_lines)
+    if(_line MATCHES "^#define CYSOKL_VERSION_(MAJOR|MINOR|PATCH) ([0-9]+)$")
+        set(_cysokl_version_${CMAKE_MATCH_1} ${CMAKE_MATCH_2})
+    endif()
+endforeach()
+
+project(CySokl
+    VERSION ${_cysokl_version_MAJOR}.${_cysokl_version_MINOR}.${_cysokl_version_PATCH}
+    DESCRIPTION "Standalone C++20 foundation library of the Cyngine ecosystem (types, macros, CPU/SIMD detection, Name, Uuid, Result, low-level containers)"
+    HOMEPAGE_URL "https://github.com/MrMybal/CySokl"
+    LANGUAGES CXX
+)
+
+include(GNUInstallDirs)
+include(CMakePackageConfigHelpers)
+
+option(CYSOKL_BUILD_TESTS "Build CySokl contract and regression tests" OFF)
+option(CYSOKL_BUILD_MEASUREMENTS "Build the CySokl performance measurement program" OFF)
+option(CYSOKL_BUILD_EXAMPLES "Build the CySokl example programs" OFF)
+option(CYSOKL_SANITIZE_ADDRESS "Build with AddressSanitizer (+ UndefinedBehaviorSanitizer where supported)" OFF)
+option(CYSOKL_SANITIZE_THREAD "Build with ThreadSanitizer (GCC/Clang, not Windows)" OFF)
+option(CYSOKL_WARNINGS_AS_ERRORS "Treat compiler warnings as errors for CySokl targets" OFF)
+option(CYSOKL_INSTALL "Generate the install / package export rules" ${PROJECT_IS_TOP_LEVEL})
+option(CYSOKL_BUILD_SHARED "Build CySokl as a shared library (one Name table / assert handler per process across DLLs and plugins)" OFF)
+
+if(CYSOKL_SANITIZE_ADDRESS AND CYSOKL_SANITIZE_THREAD)
+    message(FATAL_ERROR "CYSOKL_SANITIZE_ADDRESS and CYSOKL_SANITIZE_THREAD are mutually exclusive")
+endif()
+
+# ---------------------------------------------------------------------------
+# Guard rails: CySokl is always compiled for the architecture baseline, with strict IEEE floats.
+# Runtime dispatch (platform/Cpu.h) selects wider SIMD paths, never the build flags.
+# ---------------------------------------------------------------------------
+set(_cysokl_all_flags "${CMAKE_CXX_FLAGS} ${CMAKE_CXX_FLAGS_${CMAKE_BUILD_TYPE}}")
+if(_cysokl_all_flags MATCHES "-march=native|-mtune=native|-ffast-math|-Ofast|/fp:fast")
+    if(PROJECT_IS_TOP_LEVEL)
+        message(FATAL_ERROR "CySokl: -march=native / -ffast-math / -Ofast / /fp:fast are forbidden (found in '${_cysokl_all_flags}')")
+    else()
+        message(WARNING "CySokl: the parent project uses -march=native / fast-math flags; CySokl results may differ across machines")
+    endif()
+endif()
+
+if(PROJECT_IS_TOP_LEVEL AND MSVC)
+    # /EHsc is added explicitly per target so that one test can be built without exceptions.
+    string(REPLACE "/EHsc" "" CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}")
+endif()
+
+# ---------------------------------------------------------------------------
+# Sanitizers (directory scope: never exported to consumers of the installed package)
+# ---------------------------------------------------------------------------
+if(CYSOKL_SANITIZE_ADDRESS)
+    if(MSVC AND NOT CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
+        add_compile_options(/fsanitize=address /Zi)
+        add_link_options(/INCREMENTAL:NO /DEBUG)
+        # /RTCx is incompatible with ASan.
+        foreach(_cfg IN ITEMS CMAKE_CXX_FLAGS_DEBUG CMAKE_CXX_FLAGS_RELWITHDEBINFO)
+            string(REGEX REPLACE "/RTC[1csu]+" "" ${_cfg} "${${_cfg}}")
+        endforeach()
+    elseif(MSVC)
+        # clang-cl: ASan + UBSan (the UBSan handlers live in the ASan runtime). CMake links with
+        # lld-link/link.exe directly, so the dynamic runtime must be named explicitly; it requires
+        # the release CRT (/MD): use Release or RelWithDebInfo.
+        if(CMAKE_BUILD_TYPE STREQUAL "Debug")
+            message(FATAL_ERROR "clang-cl ASan needs the release CRT: use RelWithDebInfo or Release")
+        endif()
+        add_compile_options(-fsanitize=address,undefined -fno-sanitize-recover=all /Oy-)
+        foreach(_cfg IN ITEMS CMAKE_CXX_FLAGS_DEBUG CMAKE_CXX_FLAGS_RELWITHDEBINFO)
+            string(REGEX REPLACE "/RTC[1csu]+" "" ${_cfg} "${${_cfg}}")
+        endforeach()
+        get_filename_component(_cysokl_llvm_bin "${CMAKE_CXX_COMPILER}" DIRECTORY)
+        file(GLOB _cysokl_clang_rt_dirs "${_cysokl_llvm_bin}/../lib/clang/*/lib/windows")
+        list(GET _cysokl_clang_rt_dirs 0 CYSOKL_CLANG_RT_DIR)
+        get_filename_component(CYSOKL_CLANG_RT_DIR "${CYSOKL_CLANG_RT_DIR}" ABSOLUTE)
+        add_link_options("/LIBPATH:${CYSOKL_CLANG_RT_DIR}"
+                         clang_rt.asan_dynamic-x86_64.lib
+                         /wholearchive:clang_rt.asan_dynamic_runtime_thunk-x86_64.lib)
+    else()
+        add_compile_options(-fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer)
+        add_link_options(-fsanitize=address,undefined)
+    endif()
+endif()
+
+if(CYSOKL_SANITIZE_THREAD)
+    if(MSVC)
+        message(FATAL_ERROR "CYSOKL_SANITIZE_THREAD is not supported on Windows toolchains")
+    endif()
+    add_compile_options(-fsanitize=thread -fno-omit-frame-pointer)
+    add_link_options(-fsanitize=thread)
+    # Recent kernels use 32 bits of mmap ASLR entropy, which older TSan runtimes reject
+    # ("unexpected memory mapping"): run the tests with ASLR disabled when setarch exists.
+    find_program(CYSOKL_SETARCH setarch)
+    if(CYSOKL_SETARCH AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
+        set(CYSOKL_TSAN_LAUNCHER ${CYSOKL_SETARCH} ${CMAKE_SYSTEM_PROCESSOR} -R)
+    endif()
+endif()
+
+# ---------------------------------------------------------------------------
+# Compiler flags shared by every CySokl target
+# ---------------------------------------------------------------------------
+# cysokl_apply_compiler_flags(<target> [NO_EXCEPTIONS])
+function(cysokl_apply_compiler_flags target)
+    cmake_parse_arguments(ARG "NO_EXCEPTIONS" "" "" ${ARGN})
+    target_compile_features(${target} PUBLIC cxx_std_20)
+    set_target_properties(${target} PROPERTIES
+        CXX_STANDARD 20
+        CXX_STANDARD_REQUIRED ON
+        CXX_EXTENSIONS OFF
+    )
+    if(MSVC)
+        target_compile_options(${target} PRIVATE
+            /W4 /permissive- /Zc:__cplusplus /Zc:inline /utf-8 /fp:precise
+            /wd4324) # C4324: "structure padded due to alignas" is the intended effect
+        if(ARG_NO_EXCEPTIONS)
+            target_compile_options(${target} PRIVATE /EHs-c-)
+            target_compile_definitions(${target} PRIVATE _HAS_EXCEPTIONS=0)
+        else()
+            target_compile_options(${target} PRIVATE /EHsc)
+        endif()
+        if(CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
+            target_compile_options(${target} PRIVATE -Wconversion -Wsign-conversion -Wshadow -Wold-style-cast -Wcast-qual)
+        endif()
+        if(CYSOKL_WARNINGS_AS_ERRORS)
+            target_compile_options(${target} PRIVATE /WX)
+        endif()
+    else()
+        target_compile_options(${target} PRIVATE
+            -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion -Wshadow -Wnon-virtual-dtor
+            -Wold-style-cast -Wcast-qual -Woverloaded-virtual -Wnull-dereference -Wdouble-promotion
+            -Wformat=2 -fno-fast-math)
+        if(ARG_NO_EXCEPTIONS)
+            target_compile_options(${target} PRIVATE -fno-exceptions)
+        endif()
+        if(CYSOKL_WARNINGS_AS_ERRORS)
+            target_compile_options(${target} PRIVATE -Werror)
+        endif()
+    endif()
+endfunction()
+
+# ---------------------------------------------------------------------------
+# CySokl::CySokl
+# ---------------------------------------------------------------------------
+set(CYSOKL_SOURCES
+    src/platform/Cpu.cpp
+    src/memory/AlignedAlloc.cpp
+    src/diag/Assert.cpp
+    src/types/Version.cpp
+    src/types/Status.cpp
+    src/types/Uuid.cpp
+    src/hash/Hash.cpp
+    src/hash/Name.cpp
+)
+
+if(CYSOKL_BUILD_SHARED)
+    add_library(cysokl SHARED ${CYSOKL_SOURCES})
+    # CYSOKL_SHARED switches CYSOKL_API to dllexport/dllimport (visibility on ELF/Mach-O) and is
+    # propagated to every consumer, including through the installed package.
+    target_compile_definitions(cysokl PUBLIC CYSOKL_SHARED=1)
+    # While the major version is 0, every minor release may break the ABI.
+    set_target_properties(cysokl PROPERTIES
+        VERSION ${PROJECT_VERSION}
+        SOVERSION ${PROJECT_VERSION_MAJOR}.${PROJECT_VERSION_MINOR}
+        CXX_VISIBILITY_PRESET hidden
+        VISIBILITY_INLINES_HIDDEN ON
+    )
+else()
+    add_library(cysokl STATIC ${CYSOKL_SOURCES})
+endif()
+add_library(CySokl::CySokl ALIAS cysokl)
+cysokl_apply_compiler_flags(cysokl)
+target_compile_definitions(cysokl PRIVATE CYSOKL_BUILDING=1)
+target_include_directories(cysokl
+    PUBLIC
+        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+        $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
+)
+set(THREADS_PREFER_PTHREAD_FLAG ON)
+find_package(Threads REQUIRED)
+target_link_libraries(cysokl PUBLIC Threads::Threads)
+set_target_properties(cysokl PROPERTIES
+    EXPORT_NAME CySokl
+    OUTPUT_NAME cysokl
+    DEBUG_POSTFIX d
+    POSITION_INDEPENDENT_CODE ON
+)
+
+# ---------------------------------------------------------------------------
+# Tests
+# ---------------------------------------------------------------------------
+if(CYSOKL_BUILD_TESTS)
+    enable_testing()
+
+    # cysokl_add_test(<name> <source> [NO_EXCEPTIONS])
+    function(cysokl_add_test name source)
+        add_executable(${name} ${source})
+        cysokl_apply_compiler_flags(${name} ${ARGN})
+        target_include_directories(${name} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/tests")
+        target_link_libraries(${name} PRIVATE CySokl::CySokl)
+        if(CYSOKL_TSAN_LAUNCHER)
+            add_test(NAME ${name} COMMAND ${CYSOKL_TSAN_LAUNCHER} $<TARGET_FILE:${name}>)
+        else()
+            add_test(NAME ${name} COMMAND ${name})
+        endif()
+        set_tests_properties(${name} PROPERTIES TIMEOUT 300)
+        if(CYSOKL_CLANG_RT_DIR)
+            # clang_rt.asan_dynamic-x86_64.dll must be found at run time.
+            set_tests_properties(${name} PROPERTIES
+                ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:${CYSOKL_CLANG_RT_DIR}")
+        endif()
+    endfunction()
+
+    cysokl_add_test(cysokl_contracts tests/Contracts.cpp)
+    cysokl_add_test(cysokl_cpu_and_hash_regression tests/CpuAndHashRegression.cpp)
+    cysokl_add_test(cysokl_types_and_diag_regression tests/TypesAndDiagRegression.cpp)
+    cysokl_add_test(cysokl_containers_regression tests/ContainersRegression.cpp)
+
+    # The public API must work in exception-free builds.
+    cysokl_add_test(cysokl_no_exceptions_smoke tests/NoExceptionsSmoke.cpp NO_EXCEPTIONS)
+
+    if(CYSOKL_BUILD_SHARED)
+        # Two modules (an executable and a plugin shared library) must share one CySokl state.
+        add_library(cysokl_test_plugin SHARED tests/SharedPlugin.cpp)
+        cysokl_apply_compiler_flags(cysokl_test_plugin)
+        target_compile_definitions(cysokl_test_plugin PRIVATE CYSOKL_TEST_PLUGIN_BUILDING=1)
+        target_include_directories(cysokl_test_plugin PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/tests")
+        target_link_libraries(cysokl_test_plugin PRIVATE CySokl::CySokl)
+        set_target_properties(cysokl_test_plugin PROPERTIES CXX_VISIBILITY_PRESET hidden)
+        cysokl_add_test(cysokl_shared_state_across_modules tests/SharedStateAcrossModules.cpp)
+        target_link_libraries(cysokl_shared_state_across_modules PRIVATE cysokl_test_plugin)
+    endif()
+
+    # Public headers must never include OS headers (windows.h, unistd.h, pthread.h, sys/...).
+    add_test(NAME cysokl_header_hygiene
+        COMMAND ${CMAKE_COMMAND} -DCYSOKL_INCLUDE_DIR=${CMAKE_CURRENT_SOURCE_DIR}/include
+                -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/CheckHeaderHygiene.cmake)
+
+    # Every public header must compile on its own, under the strictest warnings.
+    file(GLOB_RECURSE _cysokl_public_headers RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}/include"
+         CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/include/cysokl/*.h")
+    set(_cysokl_header_tus)
+    foreach(_header IN LISTS _cysokl_public_headers)
+        string(MAKE_C_IDENTIFIER "${_header}" _id)
+        set(_tu "${CMAKE_CURRENT_BINARY_DIR}/header_check/${_id}.cpp")
+        set(_content "#include \"${_header}\"\n#include \"${_header}\"\nint cysokl_header_check_${_id}() { return 0; }\n")
+        if(EXISTS "${_tu}")
+            file(READ "${_tu}" _old)
+        else()
+            set(_old "")
+        endif()
+        if(NOT _old STREQUAL _content)
+            file(WRITE "${_tu}" "${_content}")
+        endif()
+        list(APPEND _cysokl_header_tus "${_tu}")
+    endforeach()
+    add_library(cysokl_header_check OBJECT ${_cysokl_header_tus})
+    cysokl_apply_compiler_flags(cysokl_header_check)
+    target_link_libraries(cysokl_header_check PRIVATE CySokl::CySokl)
+    if(NOT MSVC)
+        target_compile_options(cysokl_header_check PRIVATE -Werror)
+    else()
+        target_compile_options(cysokl_header_check PRIVATE /WX)
+    endif()
+endif()
+
+# ---------------------------------------------------------------------------
+# Measurements & examples (opt-in)
+# ---------------------------------------------------------------------------
+if(CYSOKL_BUILD_MEASUREMENTS)
+    add_executable(cysokl_measurements tests/Measurements.cpp)
+    cysokl_apply_compiler_flags(cysokl_measurements)
+    target_link_libraries(cysokl_measurements PRIVATE CySokl::CySokl)
+endif()
+
+if(CYSOKL_BUILD_EXAMPLES)
+    foreach(_example IN ITEMS CpuDetectAndHandles InternedNamesAndUuid ZeroAllocContainers)
+        add_executable(cysokl_example_${_example} examples/${_example}.cpp)
+        cysokl_apply_compiler_flags(cysokl_example_${_example})
+        target_link_libraries(cysokl_example_${_example} PRIVATE CySokl::CySokl)
+        if(CYSOKL_BUILD_TESTS)
+            # Examples double as smoke tests.
+            if(CYSOKL_TSAN_LAUNCHER)
+                add_test(NAME cysokl_example_${_example} COMMAND ${CYSOKL_TSAN_LAUNCHER} $<TARGET_FILE:cysokl_example_${_example}>)
+            else()
+                add_test(NAME cysokl_example_${_example} COMMAND cysokl_example_${_example})
+            endif()
+            if(CYSOKL_CLANG_RT_DIR)
+                set_tests_properties(cysokl_example_${_example} PROPERTIES
+                    ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:${CYSOKL_CLANG_RT_DIR}")
+            endif()
+        endif()
+    endforeach()
+endif()
+
+# ---------------------------------------------------------------------------
+# Install & package export: find_package(CySokl CONFIG REQUIRED) -> CySokl::CySokl
+# ---------------------------------------------------------------------------
+if(CYSOKL_INSTALL)
+    install(TARGETS cysokl
+        EXPORT CySoklTargets
+        ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
+        LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
+        RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
+        INCLUDES DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
+    )
+    install(DIRECTORY include/cysokl DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
+    install(EXPORT CySoklTargets
+        FILE CySoklTargets.cmake
+        NAMESPACE CySokl::
+        DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/CySokl
+    )
+    configure_package_config_file(
+        "${CMAKE_CURRENT_SOURCE_DIR}/cmake/CySoklConfig.cmake.in"
+        "${CMAKE_CURRENT_BINARY_DIR}/CySoklConfig.cmake"
+        INSTALL_DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/CySokl
+    )
+    write_basic_package_version_file(
+        "${CMAKE_CURRENT_BINARY_DIR}/CySoklConfigVersion.cmake"
+        VERSION ${PROJECT_VERSION}
+        COMPATIBILITY SameMajorVersion
+    )
+    install(FILES
+        "${CMAKE_CURRENT_BINARY_DIR}/CySoklConfig.cmake"
+        "${CMAKE_CURRENT_BINARY_DIR}/CySoklConfigVersion.cmake"
+        DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/CySokl
+    )
+    install(FILES LICENSE README.md DESTINATION ${CMAKE_INSTALL_DOCDIR} OPTIONAL)
+endif()

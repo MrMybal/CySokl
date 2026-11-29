@@ -1,0 +1,104 @@
+# Validation
+
+## How to run
+
+```bash
+python scripts/validate.py                    # policies + host matrix + install/consumer + quick bench
+python scripts/validate.py --wsl --android    # Windows host: also Linux (WSL) and Android NDK
+python scripts/validate.py --quick            # policies + one Release config + install
+ctest --preset <preset>                       # a single configuration
+```
+
+`validate.py` builds every configuration in `build/validate/<name>` with warnings as errors, runs
+`ctest`, installs a Release build to `build/install` (`build/install-linux` for the WSL leg),
+configures the out-of-tree consumer `tests/consumer` with `find_package(CySokl CONFIG REQUIRED)`
+under `/W4 /WX` or `-Wall -Wextra -Wpedantic -Wconversion -Wshadow -Werror`, builds and runs it.
+
+## Test inventory (CTest)
+
+| Test | Jalon | Content |
+|---|---|---|
+| `cysokl_contracts` | 0 | allocation hooks (before first use), platform macros, primitive sizes, literals, macros, endianness (constexpr + runtime, unaligned), BitFlags, bit ops, Version header/library match, aligned allocation, scope guards, assert handler, `CY_PANIC` death test, CPU detection consistency, backend clamp, names round-trip |
+| `cysokl_cpu_and_hash_regression` | 1 | XXH64 official sanity vectors + every length class, constexpr XXH64, unaligned inputs, streaming = one-shot (all splits 0..300 B), FNV-1a reference vectors, mixers, concurrent first `cpuInfo()`, `Name` basics, case-insensitive canonicalisation, **8-thread Name stress** (20 000 shared + 40 000 unique + 8 000 random-case strings) |
+| `cysokl_types_and_diag_regression` | 1 | `Status`, `Result<T>` (lifetime accounting, 4 assignment transitions, move-only, `Result<void>`), `CY_TRY` / `CY_TRY_ASSIGN`, `value()`-on-error death test, `GenHandle` packing, **HandlePool ABA** + generation-exhaustion retirement, Uuid v4 (100 000 unique, bit balance, 8 threads), Uuid v5 reference vectors, parse/format, `FunctionRef`, `SmallFunction`, assert handler from 8 threads, `CY_DEFER` |
+| `cysokl_containers_regression` | 2 | `SmallVector` (inline→heap, insert/erase/resize, self-aliasing growth, copy/move/swap across storage kinds, move-only, alignas(64), **strong exception guarantee**, 20 000-step randomized differential vs `std::vector` with exact live-object counts), `FixedVector` (+ overflow / `at()` death tests), `RingBuffer` (wrap + growth order, overwrite history, differential vs `std::deque`), `SpscRingBuffer` (cache-line layout, semantics, **1 M-item ordered 2-thread stress**, non-trivial-type stress), `FixedBitset`, `DynamicBitset` (differential vs `std::vector<bool>`) |
+| `cysokl_no_exceptions_smoke` | 2 | whole API compiled with `-fno-exceptions` / `_HAS_EXCEPTIONS=0` |
+| `cysokl_shared_state_across_modules` | shared build | executable + separate plugin shared library share one `Name` table, assert handler, `CpuInfo` / backend clamp and allocator state |
+| `cysokl_example_*` | 3 | the three examples run as smoke tests |
+| `cysokl_header_hygiene` | 0 | no OS header (`windows.h`, `unistd.h`, `pthread.h`, `sys/*`, intrinsics...) in `include/cysokl/` |
+| `cysokl_header_check` (build) | 0 | every public header compiled alone, twice, warnings as errors |
+
+The non-trivial element type used by the container tests owns heap memory, so ASan reports any
+double destruction, leak or use-after-destroy; global constructor/destructor counters must balance.
+
+## Matrix — 2026-11-29 (AMD Ryzen 9 7900X, Windows 10 LTSC 21H2 + WSL2 Ubuntu 24.04)
+
+| Configuration | Compiler | Result |
+|---|---|---|
+| `msvc-debug` | MSVC 19.40 (VS 2022 17.10), `/W4 /WX` | 9/9 tests pass |
+| `msvc-release` | MSVC 19.40 | 9/9 pass + measurements |
+| `msvc-asan` | MSVC 19.40 `/fsanitize=address` | 9/9 pass |
+| `clangcl-release` | clang-cl 19.1.5 | 9/9 pass |
+| `clangcl-asan-ubsan` | clang-cl 19.1.5 ASan + UBSan (`-fno-sanitize-recover=all`) | 9/9 pass |
+| `g++-debug` | GCC 13.3, `-Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion -Wshadow -Wold-style-cast -Wnull-dereference ... -Werror` | 9/9 pass |
+| `g++-release` | GCC 13.3 `-O3` | 9/9 pass + measurements |
+| `g++-asan-ubsan` | GCC 13.3 ASan + UBSan (LeakSanitizer on) | 9/9 pass |
+| `g++-tsan` | GCC 13.3 ThreadSanitizer | 9/9 pass — no data race in Name, SpscRingBuffer, assert handler, CPU detection |
+| `msvc-shared-debug` | MSVC 19.40, `cysokld.dll` | 10/10 pass |
+| `clangcl-shared-asan-ubsan` | clang-cl 19.1.5, DLL + ASan + UBSan | 9/10 pass — `cysokl_example_CpuDetectAndHandles.exe` is deleted by the machine's security software 1–3 s after linking (reproducible, this configuration only; the same example passes in all other configurations) |
+| `g++-shared-asan-ubsan` | GCC 13.3, `libcysokl.so` + ASan + UBSan | 10/10 pass |
+| `g++-shared-tsan` | GCC 13.3, `libcysokl.so` + TSan | 10/10 pass |
+| `android-arm64` | NDK r27c clang 18, API 28, `-Werror` | builds + installs; **executed on a Meta Quest 3** (Qualcomm SXR2230P / XR2 Gen 2, Android 14): 9/9 executables pass (59 test cases + 3 examples) |
+| `android-arm64-shared` | same, `libcysokl.so` | executed on the Quest 3: 9/9 pass, including `cysokl_shared_state_across_modules` |
+| Windows ARM64 (syntax) | clang-cl 19 `--target=aarch64-pc-windows-msvc /Zs /W4 /WX -Wconversion` | every source, test and example compiles (no ARM64 MSVC libraries installed, so nothing is linked or run) |
+| install + consumer (static) | MSVC (`build/install`) and GCC (`build/install-linux`) | `find_package(CySokl 0.1 CONFIG REQUIRED)` → `CySokl::CySokl` OK, consumer runs |
+| install + consumer (shared) | MSVC (`build/install-shared`) and GCC (`build/install-linux-shared`) | DLL / .so installed, `CYSOKL_SHARED` propagated to the consumer, consumer runs |
+| policies | — | no OS header in public API, no `-march=native`, no fast-math, no download, empty `third_party/manifest.json` |
+
+On the Quest 3 the ARM64 detection reports `arm64`, vendor `ARM` (Arm-designed cores), brand
+`Qualcomm SXR2230P` (from `ro.soc.manufacturer` / `ro.soc.model`), 6 logical / 6 physical cores,
+features `neon fp16 dotprod crc32 aes sha2` (HWCAP) and backend `neon`. Cache sizes are reported
+as 0 (unknown): SELinux denies `/sys/devices/system/cpu/*/cache` to unprivileged processes on
+this device; the cache line size (64) comes from the default / `CTR_EL0` path.
+
+Not covered on this machine: macOS (AppleClang, `sysctl` paths) and *running* on Windows ARM64
+(its `IsProcessorFeaturePresent` path is only syntax-checked).
+
+On-device runs: `python scripts/build_android.py [--shared] --run-tests [--measure] [--serial ID]`
+pushes the executables (and `lib*.so` for the shared build) to `/data/local/tmp/cysokl`, runs them
+with `LD_LIBRARY_PATH` set, then deletes the directory (`--keep` to leave it).
+
+### Environment note
+
+On the validation machine, an endpoint-security tool removes the freshly linked
+`cysokl_example_CpuDetectAndHandles.exe` of the `clangcl-shared-asan-ubsan` configuration (the
+file exists right after `lld-link`, then disappears; CTest reports `Not Run`). This is a false
+positive outside CySokl's control: exclude the `build/` directory from real-time scanning if it
+happens on your machine.
+
+### Sanitizer notes
+
+- clang-cl ASan needs the release CRT: the `windows-clangcl-asan` preset uses `RelWithDebInfo`;
+  the ASan DLL directory is prepended to `PATH` for CTest automatically.
+- Recent Linux kernels use 32 bits of mmap ASLR entropy, which the GCC 13 TSan runtime rejects;
+  TSan tests are therefore launched through `setarch <arch> -R` when `setarch` is available.
+
+## Measurements (`cysokl_measurements`, Release)
+
+| Benchmark | Windows MSVC 19.40 | Linux GCC 13.3 (WSL2) | Quest 3, NDK clang 18 |
+|---|---|---|---|
+| XXH64 16 B / 1 KiB / 64 KiB | 4.0 ns · 14.6 GB/s · 15.9 GB/s | 3.2 ns · 18.5 GB/s · 20.9 GB/s | 15.7 ns · 10.7 GB/s · 12.5 GB/s |
+| XXH64 16 MiB | 18.3 GB/s | 18.8 GB/s | 11.4 GB/s |
+| XXH64 streaming (4 KiB chunks) | 15.6 GB/s | 20.3 GB/s | 15.0 GB/s |
+| FNV-1a 64 | 1.3 GB/s | 1.3 GB/s | 0.7 GB/s |
+| `Name(existing)` / `Name::find` | 46 ns / 44 ns | 20 ns / 17 ns | 64 ns / 67 ns |
+| `Name(existing, Insensitive)` | 65 ns | 45 ns | 109 ns |
+| new string interning | 127 ns | 115 ns | 194 ns |
+| `Name::view()` / `Name == Name` | 6.5 ns / 0.4 ns | 2.3 ns / 0.1 ns | 4.8 ns / 0.5 ns |
+| Name lookups, all threads (aggregate) | 162 M/s (8 thr.) | 328 M/s (8 thr.) | 65 M/s (6 thr.) |
+| `SpscRingBuffer<u64>` cap 256 / 4096 | 222 / 269 M items/s | 73 / 92 M items/s (WSL2 VM scheduling) | 48 / 45 M items/s |
+| `SmallVector<int,16>` vs `std::vector`, 16 push_back | 9.5 ns vs 215 ns | 8.5 ns vs 64 ns | 39 ns vs 139 ns |
+| `Uuid::generateV4` / `V5` | 78 ns / 208 ns | 380 ns (getrandom syscall in WSL2) / 283 ns | 84 ns / 460 ns |
+
+Numbers are from one machine and vary with load; they are indicative, not contractual. CySokl is
+compiled for the baseline ISA (SSE2 on x64): no wider SIMD is used by the library itself.

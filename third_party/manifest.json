@@ -1,0 +1,5 @@
+{
+  "project": "CySokl",
+  "policy": "zero external dependency: C++20 standard library and compiler intrinsics only; nothing is downloaded at configure or build time",
+  "dependencies": []
+}
