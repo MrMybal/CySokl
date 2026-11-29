@@ -9,10 +9,12 @@ utilisée par `CySkalyr`, `Cyngine Core`, les jeux, plugins et outils.
 | Domaine | Headers |
 |---|---|
 | Plateforme | `Platform.h` (macros OS / arch / compilateur), `Macros.h`, `Endian.h`, `Cpu.h` (détection SIMD runtime validée par l'OS) |
-| Types | `Primitives.h`, `BitFlags.h`, `Version.h`, `Status.h` (`Result<T>`, `CY_TRY`), `Handle.h` + `HandlePool.h`, `Uuid.h`, `Delegate.h` |
-| Hachage | `Hash.h` (XXH64, FNV-1a, constexpr), `Name.h` (chaînes internées, 4 octets, recherches lock-free) |
-| Conteneurs | `SmallVector`, `FixedVector`, `RingBuffer`, `SpscRingBuffer`, `FixedBitset`, `DynamicBitset`, `Span` |
-| Mémoire / diag | `AlignedAlloc.h` (+ hooks d'allocation), `ScopeGuard.h` (`CY_DEFER`), `Assert.h` (handler injectable) |
+| Types | `Primitives.h`, `BitFlags.h`, `Numeric.h` (casts vérifiés, arithmétique avec détection de dépassement), `Version.h`, `Status.h` (`Result<T>`, `CY_TRY`), `Handle.h` + `HandlePool.h`, `Uuid.h`, `Delegate.h`, `TypeId.h` (identité de type sans RTTI), `Random.h` (PRNG déterministes) |
+| Hachage | `Hash.h` (XXH64, FNV-1a, constexpr), `Hasher.h` (`hashOf`), `Name.h` (chaînes internées, 4 octets, recherches lock-free) |
+| Texte | `FixedString.h` (chaînes inline, formatage printf), `Utf.h` (UTF-8 / UTF-16 / UTF-32 / `wchar_t`) |
+| Conteneurs | `Vector`, `SmallVector`, `FixedVector`, `HashMap`, `HashSet`, `SlotMap`, `RingBuffer`, `SpscRingBuffer`, `FixedBitset`, `DynamicBitset`, `Span` |
+| Mémoire | `Allocator.h` (interface d'allocateur + politiques des conteneurs), `AlignedAlloc.h` (+ hooks d'allocation), `RefCounted.h` (`IntrusivePtr`), `ScopeGuard.h` (`CY_DEFER`) |
+| Threads / diag | `SpinLock.h`, `Assert.h` (handler injectable) |
 
 ## Démarrage rapide
 
@@ -45,7 +47,8 @@ Options : `CYSOKL_BUILD_TESTS`, `CYSOKL_BUILD_EXAMPLES`, `CYSOKL_BUILD_MEASUREME
 `CYSOKL_SANITIZE_ADDRESS` (ASan + UBSan), `CYSOKL_SANITIZE_THREAD` (TSan),
 `CYSOKL_WARNINGS_AS_ERRORS`, `CYSOKL_BUILD_SHARED` (bibliothèque partagée DLL / .so / .dylib :
 une seule table `Name` et un seul handler d'assert pour l'exécutable, Core et les plugins) —
-toutes OFF par défaut.
+toutes OFF par défaut. `CYSOKL_BUILD_TIER=Shipping` sélectionne le niveau de build livré aux
+joueurs (voir [docs/FoundationUtilities.md](docs/FoundationUtilities.md)).
 
 ## Utilisation depuis un autre projet
 
@@ -68,6 +71,7 @@ ASan/UBSan/TSan, installation + consommateur `find_package`, mesures rapides. R�
 
 [Architecture](docs/Architecture.md) · [Conventions & macros](docs/ConventionsAndMacros.md) ·
 [Conteneurs & mémoire](docs/ContainersAndMemory.md) · [Name, Uuid & hachage](docs/NameUuidAndHashing.md) ·
+[Utilitaires de fondation](docs/FoundationUtilities.md) ·
 [Validation](docs/Validation.md) · [Handoff consommateurs](docs/ConsumerHandoff.md) ·
 [Plan d'exécution](docs/ExecutionPlan.md)
 

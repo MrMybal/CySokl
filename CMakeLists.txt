@@ -27,6 +27,13 @@ option(CYSOKL_SANITIZE_THREAD "Build with ThreadSanitizer (GCC/Clang, not Window
 option(CYSOKL_WARNINGS_AS_ERRORS "Treat compiler warnings as errors for CySokl targets" OFF)
 option(CYSOKL_INSTALL "Generate the install / package export rules" ${PROJECT_IS_TOP_LEVEL})
 option(CYSOKL_BUILD_SHARED "Build CySokl as a shared library (one Name table / assert handler per process across DLLs and plugins)" OFF)
+# Build tier (platform/Platform.h). Empty: derived from NDEBUG (Debug or Development).
+# "Shipping" defines CYSOKL_BUILD_SHIPPING=1 for CySokl and for every consumer of CySokl::CySokl.
+set(CYSOKL_BUILD_TIER "" CACHE STRING "Build tier: empty (Debug / Development from NDEBUG) or Shipping")
+set_property(CACHE CYSOKL_BUILD_TIER PROPERTY STRINGS "" Shipping)
+if(NOT CYSOKL_BUILD_TIER STREQUAL "" AND NOT CYSOKL_BUILD_TIER STREQUAL "Shipping")
+    message(FATAL_ERROR "CYSOKL_BUILD_TIER must be empty or 'Shipping' (got '${CYSOKL_BUILD_TIER}')")
+endif()
 
 if(CYSOKL_SANITIZE_ADDRESS AND CYSOKL_SANITIZE_THREAD)
     message(FATAL_ERROR "CYSOKL_SANITIZE_ADDRESS and CYSOKL_SANITIZE_THREAD are mutually exclusive")
@@ -147,6 +154,8 @@ endfunction()
 set(CYSOKL_SOURCES
     src/platform/Cpu.cpp
     src/memory/AlignedAlloc.cpp
+    src/memory/Allocator.cpp
+    src/thread/SpinLock.cpp
     src/diag/Assert.cpp
     src/types/Version.cpp
     src/types/Status.cpp
@@ -173,6 +182,9 @@ endif()
 add_library(CySokl::CySokl ALIAS cysokl)
 cysokl_apply_compiler_flags(cysokl)
 target_compile_definitions(cysokl PRIVATE CYSOKL_BUILDING=1)
+if(CYSOKL_BUILD_TIER STREQUAL "Shipping")
+    target_compile_definitions(cysokl PUBLIC CYSOKL_BUILD_SHIPPING=1)
+endif()
 target_include_directories(cysokl
     PUBLIC
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
@@ -217,6 +229,7 @@ if(CYSOKL_BUILD_TESTS)
     cysokl_add_test(cysokl_cpu_and_hash_regression tests/CpuAndHashRegression.cpp)
     cysokl_add_test(cysokl_types_and_diag_regression tests/TypesAndDiagRegression.cpp)
     cysokl_add_test(cysokl_containers_regression tests/ContainersRegression.cpp)
+    cysokl_add_test(cysokl_foundation_regression tests/FoundationRegression.cpp)
 
     # The public API must work in exception-free builds.
     cysokl_add_test(cysokl_no_exceptions_smoke tests/NoExceptionsSmoke.cpp NO_EXCEPTIONS)

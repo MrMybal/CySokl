@@ -22,6 +22,8 @@
 | `CYSOKL_COMPILER_CLANG`, `CYSOKL_COMPILER_CLANG_CL`, `CYSOKL_COMPILER_GCC` | |
 | `CYSOKL_COMPILER_MSVC_ABI`, `CYSOKL_COMPILER_GNU_LIKE` | groups |
 | `CYSOKL_DEBUG` | follows `NDEBUG` unless forced with `-DCYSOKL_DEBUG=0/1` |
+| `CYSOKL_BUILD_DEBUG / DEVELOPMENT / SHIPPING` | build tier, exactly one is 1; Shipping is opt-in (`-DCYSOKL_BUILD_TIER=Shipping`), see [FoundationUtilities.md](FoundationUtilities.md) |
+| `CYSOKL_BUILD_TIER_NAME` | `"Debug"`, `"Development"` or `"Shipping"` |
 | `CYSOKL_HAS_EXCEPTIONS`, `CYSOKL_HAS_RTTI` | language features of the current TU |
 | `CYSOKL_ASAN_ACTIVE`, `CYSOKL_TSAN_ACTIVE` | sanitizers of the current TU |
 | `CYSOKL_SIMD_SSE2 / SSE42 / AVX2 / AVX512 / NEON / SVE` | what the compiler may emit **in this TU** (not what the CPU supports) |
@@ -94,8 +96,9 @@ Bit helpers (`BitFlags.h`, all `constexpr`): `popcount`, `countLeadingZeros`,
 | `CY_ENSURE(e)` / `CY_ENSURE_MSG` | all | always | report **once per call site**, continue | `bool` |
 | `CY_PANIC(fmt, ...)` | all | — | always aborts after the handler | `[[noreturn]]` |
 
-`CYSOKL_ENABLE_ASSERTS` defaults to `CYSOKL_DEBUG`. Messages are printf-style (checked on GCC /
-Clang). The macros work with MSVC's traditional preprocessor (no `__VA_OPT__` requirement).
+`CYSOKL_ENABLE_ASSERTS` defaults to `CYSOKL_DEBUG`. `CYSOKL_ENABLE_ENSURES` defaults to 1 except in
+Shipping builds, where `CY_ENSURE` still evaluates its expression and yields its value but
+reports nothing. Messages are printf-style (checked on GCC / Clang). The macros work with MSVC's traditional preprocessor (no `__VA_OPT__` requirement).
 
 Handler injection (thread-safe, re-entrancy protected):
 

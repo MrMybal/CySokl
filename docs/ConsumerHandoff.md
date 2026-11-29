@@ -110,6 +110,10 @@ const cysokl::CpuBackend backend = cysokl::activeCpuBackend();   // cheap: relax
 - Compile-time knowledge of the *current TU* is available through `CYSOKL_SIMD_SSE2/SSE42/AVX2/AVX512/NEON/SVE`.
 - `cpuInfo()`: `cacheLineSize`, `l1DataCacheBytes`, `l2CacheBytes`, `l3CacheBytes`,
   `logicalCores`, `physicalCores` for blocking / tiling decisions.
+- Deterministic random numbers: `Pcg32` / `Xoshiro256` (`types/Random.h`) give the same integer
+  sequence on every platform; build CySkalyr's vector / shape distributions on top of them.
+- Safe conversions: `narrowCast`, `checkedCast`, `saturateCast` and the overflow-checked
+  `add/sub/mulOverflow` (`types/Numeric.h`).
 
 ### Building blocks
 
@@ -170,6 +174,35 @@ const bool installed = cysokl::setAllocatorHooks(&hooks);  // false if CySokl al
   allocator that served the block. `deallocate` receives no size: keep a header if you need it.
 - Alignments passed to `allocate` are powers of two ≥ `alignof(std::max_align_t)`.
 
+### Allocators → `cysokl::Allocator`
+
+```cpp
+class FrameArena final : public cysokl::Allocator {
+    void* allocate(cysokl::usize size, cysokl::usize alignment) noexcept override;
+    void  deallocate(void* p, cysokl::usize size, cysokl::usize alignment) noexcept override;
+    const char* name() const noexcept override { return "Frame"; }
+};
+cysokl::Vector<DrawCall, cysokl::AllocatorRef> calls(frameArena);
+```
+
+- Implement `Allocator` for Core's arenas, pools and tracked heaps (one instance per memory
+  category). `deallocate` receives the size and alignment of the block; `reallocate` is
+  overridable for allocators that can grow in place.
+- Every CySokl container takes an allocator policy as last template parameter: `GlobalAllocator`
+  (default, zero bytes, the hookable global heap) or `AllocatorRef` (one pointer to an
+  `Allocator`). Moves and swaps transfer the allocator with the buffer; copy assignment keeps the
+  destination's. An allocator must outlive the containers that use it.
+- The hooks above still redirect the global heap; the two mechanisms compose.
+
+### Type identity → `TypeId`
+
+- `typeId<T>()` / `typeName<T>()` / `typeInfo<T>()` work without RTTI and give the same value in
+  the executable, the Core DLL and every plugin **built with the same compiler** (the id is a
+  hash of the name, not the address of a static).
+- For anything serialised, replicated or shared between modules built with different compilers,
+  pin the name: `CY_STABLE_TYPE_NAME(game::Transform, "Game.Transform");`.
+- A registry should keep `TypeInfo::name` next to the id and compare names when two ids match.
+
 ### Identifiers
 
 | Use | Type | Notes |
@@ -178,7 +211,10 @@ const bool installed = cysokl::setAllocatorHooks(&hooks);  // false if CySokl al
 | Module, log category, profiler zone, material slot, bone names | `Name` | 4 bytes, `==` is one compare, lock-free lookups |
 | Compile-time IDs (messages, events, switch on strings) | `"Msg.Spawn"_hash64` (FNV-1a), `"x"_xxh64` | stable across builds and platforms |
 | Assets, persistent objects | `Uuid` v5 from a path (deterministic) or v4 (random) | `Uuid::parse` → `Result<Uuid>` |
-| Runtime resources, entities | `GenHandle<Tag>` (4 B) / `GenHandle64<Tag>` (8 B) + `HandlePool` | stale handles detected, slots retired at max generation |
+| Runtime resources, entities | `GenHandle<Tag>` (4 B) / `GenHandle64<Tag>` (8 B) + `HandlePool` or `SlotMap` | stale handles detected, slots retired at max generation |
+| Shared ownership (assets, GPU resources) | `RefCounted<T>` + `IntrusivePtr<T>` | deterministic, no garbage collector; non-owning links use handles |
+| Component / system / event types | `TypeId` | see above |
+| Lookup tables | `HashMap<K, V>` / `HashSet<K>` | keys: `Name`, `Uuid`, handles, `TypeId`, strings, integers |
 | Content hashing (DDC, shader cache) | `xxh64`, `Xxh64Stream` | persistable |
 
 Never persist `Name::id()` or `Name::hash()` (process-local). Persist the string or its XXH64.
@@ -199,22 +235,36 @@ Never persist `Name::id()` or `Name::hash()` (process-local). Persist the string
 - `SmallFunction<void(), N>` for job payloads and deferred calls without allocation (pick `N` so
   the captures fit; overflow is a compile error), `FunctionRef` for callback parameters.
 - `cpuRelax()` in spin loops; `cpuInfo().logicalCores` / `physicalCores` to size worker pools.
+- `SpinLock` + `LockGuard` for critical sections of a few instructions (free lists, counters).
+  Core provides the real mutexes, condition variables and MPMC queues.
+
+### Text and build tier
+
+- Text is UTF-8. `FixedString<N>` builds labels, paths and messages without allocating;
+  `utf8ToWide` / `wideToUtf8` (`text/Utf.h`) are the bridge to the Windows `W` APIs.
+- Define the tier once for the whole process: `-DCYSOKL_BUILD_TIER=Shipping` propagates
+  `CYSOKL_BUILD_SHIPPING=1` through `CySokl::CySokl`. Guard development-only code (cheats,
+  editor hooks, verbose diagnostics) with `#if !CYSOKL_BUILD_SHIPPING`.
 
 ### Thread-safety summary
 
 | Thread-safe | Not thread-safe (external synchronisation) |
 |---|---|
 | `cpuInfo`, `activeCpuBackend`, `setMaxCpuBackend` | `SmallVector`, `FixedVector`, `RingBuffer`, bitsets |
-| `Name` (all operations), `nameTableStats` | `HandlePool` |
+| `Name` (all operations), `nameTableStats` | `HandlePool`, `SlotMap`, `HashMap`, `HashSet`, `Vector` |
+| `RefCounted` counts (`IntrusivePtr` copies of one object from several threads) | one `IntrusivePtr` instance shared between threads; `LocalRefCounted`; PRNG instances |
+| `SpinLock`, `defaultAllocator()` | `FixedString` |
 | `Uuid::generateV4/V5`, `secureRandomBytes` | `Xxh64Stream` instances |
 | `setAssertHandler`, assertion reporting | `SpscRingBuffer`: 1 producer + 1 consumer only |
 | `alignedAlloc` / `alignedFree` (if the hooks are) | |
 
 ## 4. ABI and stability guarantees (0.x)
 
-- Pinned sizes: `Name` 4, `GenHandle<T>` 4, `GenHandle64<T>` 8, `Uuid` 16, `Status` 2 pointers,
-  `FunctionRef` 2 pointers, `SpscRingBuffer` aligned to `CY_CACHELINE_SIZE` (64).
-- Stable values: XXH64, FNV-1a, `hashMix*`, `hashCombine`, UUID v5 and text formats.
+- Pinned sizes: `Name` 4, `GenHandle<T>` 4, `GenHandle64<T>` 8, `Uuid` 16, `TypeId` 8, `Status`
+  2 pointers, `FunctionRef` 2 pointers, `IntrusivePtr` 1 pointer, `SpinLock` 1 byte, `Vector`
+  3 pointers (4 with `AllocatorRef`), `SpscRingBuffer` aligned to `CY_CACHELINE_SIZE` (64).
+- Stable values: XXH64, FNV-1a, `hashMix*`, `hashCombine`, UUID v5 and text formats, `Pcg32` /
+  `Xoshiro256` / `SplitMix64` sequences, `TypeId` of types named with `CY_STABLE_TYPE_NAME`.
 - Header/library mismatch detection: `cysokl::linkedVersion() == cysokl::kCySoklVersion`.
 - `CY_CACHELINE_SIZE` can be overridden project-wide (e.g. 128 for Apple M-series); it changes
   the layout of `SpscRingBuffer`, so every module of a process must use the same value.

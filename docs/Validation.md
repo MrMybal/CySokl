@@ -22,7 +22,8 @@ under `/W4 /WX` or `-Wall -Wextra -Wpedantic -Wconversion -Wshadow -Werror`, bui
 | `cysokl_cpu_and_hash_regression` | 1 | XXH64 official sanity vectors + every length class, constexpr XXH64, unaligned inputs, streaming = one-shot (all splits 0..300 B), FNV-1a reference vectors, mixers, concurrent first `cpuInfo()`, `Name` basics, case-insensitive canonicalisation, **8-thread Name stress** (20 000 shared + 40 000 unique + 8 000 random-case strings) |
 | `cysokl_types_and_diag_regression` | 1 | `Status`, `Result<T>` (lifetime accounting, 4 assignment transitions, move-only, `Result<void>`), `CY_TRY` / `CY_TRY_ASSIGN`, `value()`-on-error death test, `GenHandle` packing, **HandlePool ABA** + generation-exhaustion retirement, Uuid v4 (100 000 unique, bit balance, 8 threads), Uuid v5 reference vectors, parse/format, `FunctionRef`, `SmallFunction`, assert handler from 8 threads, `CY_DEFER` |
 | `cysokl_containers_regression` | 2 | `SmallVector` (inline→heap, insert/erase/resize, self-aliasing growth, copy/move/swap across storage kinds, move-only, alignas(64), **strong exception guarantee**, 20 000-step randomized differential vs `std::vector` with exact live-object counts), `FixedVector` (+ overflow / `at()` death tests), `RingBuffer` (wrap + growth order, overwrite history, differential vs `std::deque`), `SpscRingBuffer` (cache-line layout, semantics, **1 M-item ordered 2-thread stress**, non-trivial-type stress), `FixedBitset`, `DynamicBitset` (differential vs `std::vector<bool>`) |
-| `cysokl_no_exceptions_smoke` | 2 | whole API compiled with `-fno-exceptions` / `_HAS_EXCEPTIONS=0` |
+| `cysokl_foundation_regression` | 4 | allocator policies (sizes, propagation on copy / move / swap, every block returned with its exact size and alignment), `Vector` (differential vs `std::vector`), `hashOf`, `HashMap` (**differential vs `std::unordered_map`**, wrap-around on tiny tables, total-collision hasher, heterogeneous lookup, aliasing arguments during growth, `at()` death test), `HashSet` (differential vs `std::unordered_set`), `TypeId`, `SlotMap` (differential, slot retirement), `IntrusivePtr` (hierarchies, custom deleter, **8-thread stress**), `SpinLock` (8-thread mutual exclusion), UTF decoding table + **round trip of every code point**, `FixedString` truncation and formatting, `fitsIn` / overflow arithmetic (**exhaustive on 8-bit operands**), `checkedCast` death test, PRNG **published reference vectors** and distribution checks, build tier |
+| `cysokl_no_exceptions_smoke` | 2 + 4 | whole API compiled with `-fno-exceptions` / `_HAS_EXCEPTIONS=0` |
 | `cysokl_shared_state_across_modules` | shared build | executable + separate plugin shared library share one `Name` table, assert handler, `CpuInfo` / backend clamp and allocator state |
 | `cysokl_example_*` | 3 | the three examples run as smoke tests |
 | `cysokl_header_hygiene` | 0 | no OS header (`windows.h`, `unistd.h`, `pthread.h`, `sys/*`, intrinsics...) in `include/cysokl/` |
@@ -31,7 +32,26 @@ under `/W4 /WX` or `-Wall -Wextra -Wpedantic -Wconversion -Wshadow -Werror`, bui
 The non-trivial element type used by the container tests owns heap memory, so ASan reports any
 double destruction, leak or use-after-destroy; global constructor/destructor counters must balance.
 
-## Matrix — 2026-11-29 (AMD Ryzen 9 7900X, Windows 10 LTSC 21H2 + WSL2 Ubuntu 24.04)
+## Jalon 4 re-validation — 2026-11-29
+
+`python scripts/validate.py --wsl` was run again on the same machine after the Jalon 4 additions
+(allocator-aware containers, `HashMap`, `SlotMap`, `TypeId`, ...): **every configuration passes**,
+with one more test per configuration (`cysokl_foundation_regression`, 39 test cases).
+
+| Scope | Result |
+|---|---|
+| `msvc-debug`, `msvc-release`, `msvc-asan`, `clangcl-release`, `clangcl-asan-ubsan` | 10/10 tests pass |
+| `msvc-shared-debug`, `clangcl-shared-asan-ubsan` | 11/11 pass |
+| `g++-debug`, `g++-release`, `g++-asan-ubsan`, `g++-tsan` | 10/10 pass (no data race in `RefCounted`, `SpinLock`) |
+| `g++-shared-asan-ubsan`, `g++-shared-tsan` | 11/11 pass |
+| install + `find_package` consumer (static and shared, MSVC and GCC) | pass |
+| Windows ARM64 syntax check, policies | pass |
+
+**Not re-run for Jalon 4**: the Android / Meta Quest 3 legs (`--android`) and the measurements.
+The Android rows and the benchmark table below describe the 0.1.0 code; macOS and Linux Clang
+remain unvalidated.
+
+## Matrix — 0.1.0, 2026-11-29 (AMD Ryzen 9 7900X, Windows 10 LTSC 21H2 + WSL2 Ubuntu 24.04)
 
 | Configuration | Compiler | Result |
 |---|---|---|

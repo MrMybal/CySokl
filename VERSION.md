@@ -3,6 +3,31 @@
 The version is defined once in `include/cysokl/types/Version.h` (`CYSOKL_VERSION_MAJOR/MINOR/PATCH`)
 and read by `CMakeLists.txt`. The installed package uses `SameMajorVersion` compatibility.
 
+## Unreleased — Jalon 4 (foundation additions)
+
+The version macros still read 0.1.0. These changes alter template signatures (the containers gain
+an allocator parameter) and add exported symbols: release them as **0.2.0**.
+
+- **Allocators** — `Allocator` interface (`allocate` / sized `deallocate` / `reallocate` /
+  `name`), `defaultAllocator()`, container policies `GlobalAllocator` (zero bytes) and
+  `AllocatorRef` (one pointer), `allocatorNew` / `allocatorDelete`. `SmallVector`, `RingBuffer`,
+  `SpscRingBuffer`, `DynamicBitset` (now `BasicDynamicBitset<A>`) and `HandlePool` take the policy
+  as last template parameter; moves and swaps transfer the allocator with the buffer.
+  `HandlePool` no longer uses `std::vector`.
+- **Containers** — `Vector<T>`, `HashMap<K, V>`, `HashSet<K>`, `SlotMap<Handle, T>`.
+- **Identity** — `hashOf` / `hashOfAll` / `Hasher` / `EqualTo`, `GenHandle::hash()`, `TypeId` /
+  `typeName` / `TypeInfo` / `CY_STABLE_TYPE_NAME`.
+- **Ownership** — `RefCounted`, `LocalRefCounted`, `IntrusivePtr`, `makeRef`.
+- **Text** — `FixedString<N>`, UTF-8 / UTF-16 / UTF-32 / `wchar_t` transcoding (`Utf.h`).
+- **Numerics** — `narrowCast`, `checkedCast`, `tryCast`, `saturateCast`, `fitsIn`, `roundTrips`,
+  `addOverflow` / `subOverflow` / `mulOverflow`, `saturatingAdd` / `Sub` / `Mul`; `Pcg32`,
+  `Xoshiro256`, `SplitMix64`.
+- **Threading** — `SpinLock`, `LockGuard`.
+- **Build tiers** — `CYSOKL_BUILD_DEBUG / DEVELOPMENT / SHIPPING`, `CYSOKL_BUILD_TIER_NAME`, CMake
+  option `CYSOKL_BUILD_TIER`; `CY_ENSURE` reports are compiled out in Shipping
+  (`CYSOKL_ENABLE_ENSURES`).
+- **Tests** — `cysokl_foundation_regression`; the no-exceptions smoke test covers the new types.
+
 ## 0.1.0 — 2026-11-29
 
 First complete implementation of the architecture plan (Jalons 0 → 3).

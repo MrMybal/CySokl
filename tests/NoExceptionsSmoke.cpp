@@ -66,6 +66,49 @@ int main() {
     expect(bits.findFirstSet() == 150, "DynamicBitset");
 
     expect(xxh64(std::string_view("abc")) == 0x44BC2CF5AD770999ull, "XXH64");
+
+    // Jalon 4 types.
+    Vector<Name> heapNames;
+    for (int i = 0; i < 40; ++i) {
+        heapNames.emplace_back(FixedString<31>::format("smoke.%d", i).view());
+    }
+    expect(heapNames.size() == 40 && heapNames[39].view() == "smoke.39", "Vector + FixedString");
+
+    HashMap<Name, SmallFunction<int()>> actions;
+    for (int i = 0; i < 100; ++i) {
+        actions.insert(heapNames[static_cast<usize>(i % 40)], [i] { return i; });
+    }
+    expect(actions.size() == 40 && actions.at(heapNames[7])() == 7 && actions.erase(heapNames[7]), "HashMap");
+    HashSet<u64> ids = {1, 2, 3};
+    expect(ids.contains(2) && !ids.insert(3) && ids.insert(4), "HashSet");
+
+    using SmokeHandle = GenHandle<struct SmokeTag>;
+    SlotMap<SmokeHandle, FixedString<15>> slots;
+    const SmokeHandle first = slots.emplace("first");
+    const SmokeHandle second = slots.emplace("second");
+    expect(slots.erase(first) && slots.find(first) == nullptr && slots[second] == "second", "SlotMap");
+    HandlePool<SmokeHandle, AllocatorRef> pool(64, defaultAllocator());
+    expect(pool.allocate().isValid(), "HandlePool on an Allocator");
+
+    struct Counted : RefCounted<Counted> {
+        int value = 5;
+    };
+    const IntrusivePtr<Counted> owner = makeRef<Counted>();
+    const IntrusivePtr<Counted> sharer = owner;
+    expect(owner->refCount() == 2 && sharer->value == 5, "IntrusivePtr");
+
+    SpinLock lock;
+    {
+        LockGuard guard(lock);
+        expect(lock.isLocked(), "SpinLock");
+    }
+    Pcg32 rng(42, 54);
+    expect(rng.nextU32() == 0xA15C02B7u, "Pcg32");
+    usize bytes = 0;
+    expect(!mulOverflow(1000, 24, bytes) && narrowCast<u16>(bytes) == 24000, "checked numerics");
+    expect(typeId<Name>() != typeId<Uuid>() && typeId<const Name&>() == typeId<Name>(), "TypeId");
+    char16_t wide[8] = {};
+    expect(utf8ToUtf16("h\xC3\xA9", wide, 8).written == 2 && wide[1] == 0xE9, "UTF-8 -> UTF-16");
     std::printf("[no_exceptions_smoke] %s\n", failures == 0 ? "ok" : "FAILED");
     return failures == 0 ? 0 : 1;
 }

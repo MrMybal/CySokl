@@ -18,19 +18,21 @@ Cyngine Core  modules, plugins, hot-reload, job system, memory, profiling, logs,
 |---|---|
 | OS / architecture / compiler / DLL-export macros | 3D maths (CySkalyr) |
 | Runtime CPU + OS SIMD detection, dispatch tier | Job system, logger, plugin manager (Cyngine Core) |
-| Fixed-width primitives, `BitFlags`, bit operations | Serialisation (CyKive) |
-| Generational handles + `HandlePool` | Windowing / OS abstraction (CySlyn) |
-| `Status` / `Result<T>` without mandatory exceptions | General-purpose allocators (Cyngine Core plugs in via hooks) |
-| `Uuid` v4 / v5, XXH64, FNV-1a, `Name` interning | |
-| `SmallVector`, `FixedVector`, `RingBuffer`, `SpscRingBuffer`, bitsets, `FunctionRef`, `SmallFunction` | |
-| `alignedAlloc` + allocation hooks, `CY_DEFER`, assertion macros with an injectable handler | |
+| Fixed-width primitives, `BitFlags`, bit operations, checked casts and overflow arithmetic | Serialisation (CyKive) |
+| Generational handles, `HandlePool`, `SlotMap` | Windowing / OS abstraction (CySlyn) |
+| `Status` / `Result<T>` without mandatory exceptions | Allocator *implementations* (arenas, pools, tracking: Cyngine Core, through the `Allocator` interface or the hooks) |
+| `Uuid` v4 / v5, XXH64, FNV-1a, `Name` interning, `TypeId` without RTTI | Reflection, object model, garbage collection (Cyngine Core) |
+| `Vector`, `SmallVector`, `FixedVector`, `HashMap`, `HashSet`, `RingBuffer`, `SpscRingBuffer`, bitsets, `FunctionRef`, `SmallFunction` | Mutexes, job system, MPMC queues (Cyngine Core) |
+| `FixedString`, UTF-8 / UTF-16 / UTF-32 transcoding | Localisation, text shaping |
+| `Allocator` interface + container policies, `alignedAlloc` + allocation hooks, `RefCounted` / `IntrusivePtr`, `CY_DEFER` | |
+| `SpinLock`, deterministic PRNGs (`Pcg32`, `Xoshiro256`), build tiers, assertion macros with an injectable handler | Random distributions over vectors / shapes (CySkalyr) |
 
 ## Layout
 
 ```text
 include/cysokl/
   CySokl.h                  umbrella header
-  platform/  Platform.h     CYSOKL_OS_* / CYSOKL_ARCH_* / CYSOKL_COMPILER_* / CYSOKL_DEBUG / SIMD baseline
+  platform/  Platform.h     CYSOKL_OS_* / CYSOKL_ARCH_* / CYSOKL_COMPILER_* / CYSOKL_DEBUG / build tier / SIMD baseline
              Macros.h       CY_FORCEINLINE, CY_LIKELY, CY_ASSUME, CY_DLL_EXPORT, CY_ALIGN, CY_NON_COPYABLE, ...
              Endian.h       bswap16/32/64, loadLE/BE, storeLE/BE (unaligned-safe)
              Cpu.h          CpuInfo, CpuFeature, CpuBackend, activeCpuBackend()
@@ -42,16 +44,28 @@ include/cysokl/
              HandlePool.h   O(1) generational slot allocator (ABA-proof, slot retirement)
              Uuid.h         Uuid (v4, v5, parse, format, constexpr literals)
              Delegate.h     FunctionRef<Sig>, SmallFunction<Sig, InlineBytes>
+             TypeId.h       typeId<T>(), typeName<T>(), TypeInfo, CY_STABLE_TYPE_NAME (no RTTI)
+             Numeric.h      narrowCast, checkedCast, tryCast, saturateCast, add/sub/mulOverflow
+             Random.h       Pcg32, Xoshiro256, SplitMix64 (deterministic)
   hash/      Hash.h         xxh64 (one-shot, streaming, constexpr), fnv1a32/64, hashMix, hashCombine
+             Hasher.h       hashOf, hashOfAll, Hasher / EqualTo (defaults of the hash containers)
              Name.h         interned strings, 4 bytes, O(1) compare, lock-free lookups
+  text/      FixedString.h  FixedString<N>: inline, NUL-terminated, printf formatting
+             Utf.h          UTF-8 / UTF-16 / UTF-32 / wchar_t transcoding (constexpr, no allocation)
   containers/Span.h         Span, ByteSpan, StrView, subspanClamped
              SmallVector.h  SBO vector
+             Vector.h       heap-only dynamic array (SmallVector<T, 0>)
              FixedVector.h  fixed-capacity inline vector
+             HashMap.h      HashMap<K, V>, HashSet<K> (flat, open addressing)
+             SlotMap.h      SlotMap<Handle, T> (dense storage behind generational handles)
              RingBuffer.h   RingBuffer<T>, SpscRingBuffer<T>
              Bitset.h       FixedBitset<N>, DynamicBitset
              detail/        shared element-lifetime algorithms
   memory/    AlignedAlloc.h alignedAlloc/alignedFree, AllocatorHooks, alignedNew, AlignedUniquePtr
+             Allocator.h    Allocator interface, GlobalAllocator / AllocatorRef container policies
+             RefCounted.h   RefCounted<T>, LocalRefCounted<T>, IntrusivePtr<T>, makeRef
              ScopeGuard.h   ScopeGuard, makeScopeGuard, CY_DEFER
+  thread/    SpinLock.h     SpinLock, LockGuard<L>
   diag/      Assert.h       CY_ASSERT, CY_ASSERT_MSG, CY_VERIFY, CY_ENSURE, CY_PANIC, setAssertHandler
 src/                        OS-specific code (the ONLY place where <windows.h>, <unistd.h>, sysctl... appear)
 tests/                      contracts, regressions, measurements, consumer project
@@ -71,14 +85,20 @@ scripts/                    build.py, validate.py, build_android.py
    through `Assert.h`. The library and every header compile with `-fno-exceptions` /
    `_HAS_EXCEPTIONS=0` (`cysokl_no_exceptions_smoke`). Containers still give the strong guarantee
    when element types *do* throw.
-4. **Allocation is observable.** Every heap allocation made by CySokl goes through
-   `cysokl::alignedAlloc`, which Cyngine Core can redirect with `setAllocatorHooks()` at startup.
+4. **Allocation is observable.** Every heap allocation made by CySokl goes through an allocator
+   policy. The default one calls `cysokl::alignedAlloc`, which Cyngine Core can redirect with
+   `setAllocatorHooks()` at startup; `AllocatorRef` sends one container to one specific
+   `cysokl::Allocator` (arena, pool). No container calls `operator new`. Memory management is
+   deterministic throughout: RAII, generational handles and intrusive reference counts, no
+   garbage collector.
 5. **Thread safety is explicit.** `cpuInfo()`, `Name`, `Uuid::generateV4()`, the assert handler
    and the allocation hooks are thread-safe; containers are not (except `SpscRingBuffer`, which is
    single-producer / single-consumer by contract).
 6. **Portable ABI.** Sizes are pinned by `static_assert` (`Name` = 4 bytes, `GenHandle` = 4,
-   `GenHandle64` = 8, `Uuid` = 16, `Status` = 2 pointers). Hash values (XXH64, FNV-1a) and UUID v5
-   values are identical on every platform and safe to persist; `Name` ids are per-process.
+   `GenHandle64` = 8, `Uuid` = 16, `TypeId` = 8, `Status` = 2 pointers). Hash values (XXH64,
+   FNV-1a), UUID v5 values, PRNG sequences and the `TypeId` of types named with
+   `CY_STABLE_TYPE_NAME` are identical on every platform and safe to persist; `Name` ids are
+   per-process and default `TypeId`s are per-compiler.
 
 ## Runtime components
 
@@ -88,6 +108,7 @@ scripts/                    build.py, validate.py, build_android.py
 | `Name` table | lock-free reads, per-shard mutex for inserts | 32 exact + 32 case-folded shards, 64 KiB pages never freed |
 | Assert handler | spin lock around a `{handler, user}` pair | re-entrancy guarded per thread |
 | Allocation hooks | atomic pointer, frozen after the first allocation | |
+| `defaultAllocator()` | C++ magic static, never destroyed | usable during static destruction |
 | `Uuid::generateV4` | OS CSPRNG (`rand_s` / `getrandom` / `arc4random_buf`) | |
 
 ## Platforms

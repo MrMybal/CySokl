@@ -1,6 +1,7 @@
 // CySokl - Bitset.h
-// FixedBitset<N> (constexpr, inline words) and DynamicBitset (resizable, SBO for <= 128 bits),
-// with fast set-bit iteration through count-trailing-zeros:
+// FixedBitset<N> (constexpr, inline words) and DynamicBitset (resizable, SBO for <= 128 bits;
+// BasicDynamicBitset<A> selects the allocator policy), with fast set-bit iteration through
+// count-trailing-zeros:
 //
 //   for (usize i : bits.setBits()) { ... }       // visits only the set bits, ~1 cycle each
 //   usize slot = bits.findFirstClear();          // free-slot search for allocators
@@ -273,10 +274,18 @@ private:
 // ===================================================================================================
 // DynamicBitset
 // ===================================================================================================
-class DynamicBitset {
+template <ContainerAllocator A = GlobalAllocator>
+class BasicDynamicBitset {
+    using DynamicBitset = BasicDynamicBitset; // keeps the member signatures below readable
+
 public:
-    DynamicBitset() noexcept = default;
-    explicit DynamicBitset(usize bits, bool value = false) { resize(bits, value); }
+    using allocator_type = A;
+
+    BasicDynamicBitset() noexcept = default;
+    explicit BasicDynamicBitset(const A& allocator) noexcept : words_(allocator) {}
+    explicit BasicDynamicBitset(usize bits, bool value = false, const A& allocator = A()) : words_(allocator) {
+        resize(bits, value);
+    }
 
     [[nodiscard]] usize size() const noexcept { return bits_; }
     [[nodiscard]] bool empty() const noexcept { return bits_ == 0; }
@@ -420,8 +429,11 @@ private:
         }
     }
 
-    SmallVector<u64, 2> words_; // up to 128 bits without heap allocation
+    SmallVector<u64, 2, A> words_; // up to 128 bits without heap allocation
     usize bits_ = 0;
 };
+
+/// Resizable bitset on the global (hookable) heap.
+using DynamicBitset = BasicDynamicBitset<>;
 
 } // namespace cysokl

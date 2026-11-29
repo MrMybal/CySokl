@@ -82,3 +82,26 @@ own sanity vectors (lengths 0, 1, 4, 14, 222 with seeds 0 and 2654435761) plus a
 against an independent implementation for every code path, streaming splits and unaligned inputs.
 
 Hash values are stable across platforms and versions and may be persisted.
+
+## Hashing keys (`hash/Hasher.h`)
+
+`hashOf(value)` is the default hash of `HashMap` / `HashSet` (through `cysokl::Hasher`). It picks,
+in this order:
+
+| Key type | Hash |
+|---|---|
+| has a `hash()` member (`Name`, `Uuid`, `GenHandle`, `TypeId`, `IntrusivePtr`, your types) | `value.hash()` |
+| convertible to `std::string_view` (`std::string`, `FixedString`, `const char*`, literals) | XXH64 of the characters: every spelling of the same text hashes alike |
+| integers, enums, `bool`, pointers | the value itself (the containers mix it with `hashMix64`) |
+| `f32`, `f64` | the bit pattern, with `+0.0` and `-0.0` hashing alike |
+| anything else enabling `std::hash<T>` | `std::hash<T>` |
+
+`hashOfAll(a, b, c)` hashes a composite key (order-dependent). A hash derived from `Name::hash()`
+or from a pointer is process-local: never persist it.
+
+## Type identity (`types/TypeId.h`)
+
+`typeId<T>()` is the XXH64 of `typeName<T>()`, computed at compile time, without RTTI and without
+any static object, so every module of a process agrees on it. The default name is the compiler's
+spelling (per-compiler); `CY_STABLE_TYPE_NAME(Type, "Stable.Name")` pins it and makes the id
+portable and persistable. Details in [FoundationUtilities.md](FoundationUtilities.md).

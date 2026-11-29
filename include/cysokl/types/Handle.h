@@ -64,6 +64,12 @@ public:
     [[nodiscard]] constexpr bool isValid() const noexcept { return generation() != 0; }
     [[nodiscard]] constexpr explicit operator bool() const noexcept { return isValid(); }
 
+    /// Fibonacci scrambling of the raw value: consecutive indices spread over a whole hash table.
+    [[nodiscard]] constexpr u64 hash() const noexcept {
+        const u64 x = static_cast<u64>(raw_) * 0x9E3779B97F4A7C15ull;
+        return x ^ (x >> 32);
+    }
+
     friend constexpr bool operator==(GenHandle, GenHandle) noexcept = default;
     friend constexpr auto operator<=>(GenHandle a, GenHandle b) noexcept { return a.raw_ <=> b.raw_; }
 
@@ -84,7 +90,6 @@ static_assert(std::is_trivially_copyable_v<GenHandle<struct CySoklHandleSizeProb
 template <typename Tag, cysokl::u32 I, cysokl::u32 G>
 struct std::hash<cysokl::GenHandle<Tag, I, G>> {
     std::size_t operator()(cysokl::GenHandle<Tag, I, G> h) const noexcept {
-        // Fibonacci scrambling: consecutive indices spread over the whole table.
-        return static_cast<std::size_t>(static_cast<cysokl::u64>(h.raw()) * 0x9E3779B97F4A7C15ull >> 16);
+        return static_cast<std::size_t>(h.hash());
     }
 };

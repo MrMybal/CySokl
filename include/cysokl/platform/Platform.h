@@ -169,6 +169,41 @@
 #endif
 #endif
 
+// ---------------------------------------------------------------------------------------------------
+// Build tier: exactly one of the three macros below is 1.
+//
+//   CYSOKL_BUILD_DEBUG        CYSOKL_DEBUG is 1: unoptimised, every check on.
+//   CYSOKL_BUILD_DEVELOPMENT  optimised build that keeps diagnostics (CY_ENSURE reports, logs,
+//                             profiling, cheats, editor hooks). Default of any NDEBUG build.
+//   CYSOKL_BUILD_SHIPPING     what players get: define CYSOKL_BUILD_SHIPPING=1 project-wide
+//                             (CMake: -DCYSOKL_BUILD_TIER=Shipping). Development-only code must be
+//                             compiled out under `#if !CYSOKL_BUILD_SHIPPING`.
+//
+// Only CYSOKL_BUILD_SHIPPING is meant to be set by the build system; the other two are derived.
+// Every module of a process must agree on the tier.
+// ---------------------------------------------------------------------------------------------------
+#if !defined(CYSOKL_BUILD_SHIPPING)
+#define CYSOKL_BUILD_SHIPPING 0
+#endif
+
+#if CYSOKL_BUILD_SHIPPING && CYSOKL_DEBUG
+#error "CySokl: CYSOKL_BUILD_SHIPPING requires a release build (define NDEBUG or CYSOKL_DEBUG=0)"
+#endif
+
+#if CYSOKL_BUILD_SHIPPING
+#define CYSOKL_BUILD_DEBUG 0
+#define CYSOKL_BUILD_DEVELOPMENT 0
+#define CYSOKL_BUILD_TIER_NAME "Shipping"
+#elif CYSOKL_DEBUG
+#define CYSOKL_BUILD_DEBUG 1
+#define CYSOKL_BUILD_DEVELOPMENT 0
+#define CYSOKL_BUILD_TIER_NAME "Debug"
+#else
+#define CYSOKL_BUILD_DEBUG 0
+#define CYSOKL_BUILD_DEVELOPMENT 1
+#define CYSOKL_BUILD_TIER_NAME "Development"
+#endif
+
 // Exceptions / RTTI availability (CySokl never requires either).
 #if defined(__cpp_exceptions) || defined(__EXCEPTIONS) || (defined(_MSC_VER) && defined(_CPPUNWIND))
 #define CYSOKL_HAS_EXCEPTIONS 1

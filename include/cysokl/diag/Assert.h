@@ -8,9 +8,12 @@
 //                              Yields the boolean value: if (!CY_VERIFY(ok)) return;
 //   CY_ENSURE(expr)            checked in ALL builds, non-fatal by default, reported once per call
 //                              site. Yields the boolean value: if (!CY_ENSURE(ptr)) return;
+//                              In Shipping builds the expression is still evaluated and its
+//                              value returned, but nothing is reported.
 //   CY_PANIC(fmt, ...)         unconditional fatal error, in all builds.
 //
-// Asserts are enabled when CYSOKL_ENABLE_ASSERTS is 1 (defaults to CYSOKL_DEBUG).
+// Asserts are enabled when CYSOKL_ENABLE_ASSERTS is 1 (defaults to CYSOKL_DEBUG). Ensure reports
+// are enabled when CYSOKL_ENABLE_ENSURES is 1 (defaults to 1, except in Shipping builds).
 //
 // Copyright (c) 2026 MrMybal CyberAlien - MIT License
 #pragma once
@@ -22,6 +25,10 @@
 
 #if !defined(CYSOKL_ENABLE_ASSERTS)
 #define CYSOKL_ENABLE_ASSERTS CYSOKL_DEBUG
+#endif
+
+#if !defined(CYSOKL_ENABLE_ENSURES)
+#define CYSOKL_ENABLE_ENSURES (!CYSOKL_BUILD_SHIPPING)
 #endif
 
 namespace cysokl {
@@ -128,8 +135,9 @@ CY_NORETURN CY_COLD CYSOKL_API void panic(const char* file, int line, const char
 #define CY_VERIFY_MSG(expr, ...) (!!(expr))
 #endif
 
-/// Always checked (all builds); reported once per call site; evaluates to the condition.
-#define CY_ENSURE(expr)                                                                            \
+/// Always evaluated (all builds); reported once per call site; evaluates to the condition.
+#if CYSOKL_ENABLE_ENSURES
+#define CY_ENSURE(expr)                                                                           \
     (CY_LIKELY(expr) ? true                                                                        \
                      : ((CYSOKL_DETAIL_FIRST_TIME() ? CYSOKL_DETAIL_FAIL(::cysokl::AssertKind::Ensure, #expr) \
                                                     : static_cast<void>(0)),                       \
@@ -140,6 +148,10 @@ CY_NORETURN CY_COLD CYSOKL_API void panic(const char* file, int line, const char
                              ? CYSOKL_DETAIL_FAIL_MSG(::cysokl::AssertKind::Ensure, #expr, __VA_ARGS__) \
                              : static_cast<void>(0)),                                              \
                         false))
+#else
+#define CY_ENSURE(expr) (!!(expr))
+#define CY_ENSURE_MSG(expr, ...) (!!(expr))
+#endif
 
 /// Unconditional fatal error with a printf-style message (all builds). Never returns.
 #define CY_PANIC(...) ::cysokl::detail::panic(__FILE__, __LINE__, CY_FUNCTION_NAME, __VA_ARGS__)

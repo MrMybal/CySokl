@@ -11,13 +11,16 @@
 //   constructor throws, the vector is unchanged. No exception is ever required (-fno-exceptions OK).
 // - Out of memory is fatal (CY_PANIC). at() is bounds-checked in every build, operator[] in debug.
 // - Like std::vector, iterators/references are invalidated by any growth.
+// - The third parameter selects the allocator policy (memory/Allocator.h): GlobalAllocator by
+//   default (zero bytes), AllocatorRef to draw from any cysokl::Allocator (frame arena, pool...).
+//   Moves and swaps transfer the allocator with the heap buffer; copy assignment keeps it.
 //
 // Copyright (c) 2026 MrMybal CyberAlien - MIT License
 #pragma once
 
 #include "cysokl/containers/detail/VectorOps.h"
 #include "cysokl/diag/Assert.h"
-#include "cysokl/memory/AlignedAlloc.h"
+#include "cysokl/memory/Allocator.h"
 #include "cysokl/memory/ScopeGuard.h"
 #include "cysokl/platform/Macros.h"
 #include "cysokl/types/Primitives.h"
@@ -61,7 +64,7 @@ struct InlineStorage<T, 0> {
 }
 } // namespace detail
 
-template <typename T, usize N = detail::defaultSmallVectorCapacity<T>()>
+template <typename T, usize N = detail::defaultSmallVectorCapacity<T>(), ContainerAllocator A = GlobalAllocator>
 class SmallVector {
     static_assert(std::is_object_v<T> && !std::is_const_v<T> && !std::is_volatile_v<T>,
                   "SmallVector<T>: T must be a non-const object type");
@@ -79,30 +82,39 @@ public:
     using const_iterator = const T*;
     using reverse_iterator = std::reverse_iterator<iterator>;
     using const_reverse_iterator = std::reverse_iterator<const_iterator>;
+    using allocator_type = A;
 
     static constexpr usize kInlineCapacity = N;
 
     // --- construction ----------------------------------------------------------------------
     SmallVector() noexcept { data_ = inline_.data(); }
+    explicit SmallVector(const A& allocator) noexcept : alloc_(allocator) { data_ = inline_.data(); }
 
-    explicit SmallVector(usize count) : SmallVector() { resize(count); }
-    SmallVector(usize count, const T& value) : SmallVector() { assign(count, value); }
-    SmallVector(std::initializer_list<T> init) : SmallVector() { assign(init.begin(), init.end()); }
+    explicit SmallVector(usize count, const A& allocator = A()) : SmallVector(allocator) { resize(count); }
+    SmallVector(usize count, const T& value, const A& allocator = A()) : SmallVector(allocator) {
+        assign(count, value);
+    }
+    SmallVector(std::initializer_list<T> init, const A& allocator = A()) : SmallVector(allocator) {
+        assign(init.begin(), init.end());
+    }
 
     template <std::input_iterator It>
-    SmallVector(It first, It last) : SmallVector() {
+    SmallVector(It first, It last, const A& allocator = A()) : SmallVector(allocator) {
         assign(first, last);
     }
 
-    SmallVector(const SmallVector& other) : SmallVector() { assign(other.begin(), other.end()); }
+    SmallVector(const SmallVector& other) : SmallVector(other.alloc_) { assign(other.begin(), other.end()); }
+    SmallVector(const SmallVector& other, const A& allocator) : SmallVector(allocator) {
+        assign(other.begin(), other.end());
+    }
 
-    /// Steals a heap buffer; inline elements are moved one by one.
-    SmallVector(SmallVector&& other) noexcept(std::is_nothrow_move_constructible_v<T>) : SmallVector() {
+    /// Steals a heap buffer (and the allocator); inline elements are moved one by one.
+    SmallVector(SmallVector&& other) noexcept(std::is_nothrow_move_constructible_v<T>) : SmallVector(other.alloc_) {
         takeFrom(std::move(other));
     }
 
     template <usize M>
-    explicit SmallVector(const SmallVector<T, M>& other) : SmallVector() {
+    explicit SmallVector(const SmallVector<T, M, A>& other) : SmallVector(other.allocator()) {
         assign(other.begin(), other.end());
     }
 
@@ -116,9 +128,10 @@ public:
     SmallVector& operator=(SmallVector&& other) noexcept(std::is_nothrow_move_constructible_v<T>) {
         if (this != &other) {
             clear();
-            if (!other.isInline()) {
-                releaseHeap();
+            if (!other.isInline() || !(alloc_ == other.alloc_)) {
+                releaseHeap(); // freed with the allocator that served it, before adopting other's
             }
+            alloc_ = other.alloc_;
             takeFrom(std::move(other));
         }
         return *this;
@@ -141,6 +154,7 @@ public:
     [[nodiscard]] static constexpr usize max_size() noexcept { return std::numeric_limits<usize>::max() / sizeof(T); }
     /// True while elements live in the inline buffer (no heap memory owned).
     [[nodiscard]] bool isInline() const noexcept { return data_ == inline_.data(); }
+    [[nodiscard]] const A& allocator() const noexcept { return alloc_; }
 
     void reserve(usize newCapacity) {
         if (newCapacity > capacity_) {
@@ -360,7 +374,7 @@ public:
     }
 
 private:
-    template <typename, usize>
+    template <typename U, usize M, ContainerAllocator B>
     friend class SmallVector;
 
     static constexpr usize kAlign = alignof(T) > alignof(std::max_align_t) ? alignof(T) : alignof(std::max_align_t);
@@ -379,16 +393,18 @@ private:
         return atLeast > required ? atLeast : required;
     }
 
-    static T* allocateBuffer(usize capacity) {
+    T* allocateBuffer(usize capacity) const {
         const usize bytes = capacity * sizeof(T);
-        void* mem = alignedAlloc(bytes, kAlign);
+        void* mem = alloc_.allocate(bytes, kAlign);
         if (CY_UNLIKELY(mem == nullptr)) {
             detail::containerOutOfMemory(bytes);
         }
         return static_cast<T*>(mem);
     }
 
-    static void freeBuffer(T* buffer, usize /*capacity*/) noexcept { alignedFree(buffer); }
+    void freeBuffer(T* buffer, usize capacity) const noexcept {
+        alloc_.deallocate(buffer, capacity * sizeof(T), kAlign);
+    }
 
     void releaseHeap() noexcept {
         if (!isInline()) {
@@ -434,8 +450,9 @@ private:
         }
     }
 
+    /// Precondition: empty, and alloc_ == other.alloc_ whenever `other` owns a heap buffer.
     template <usize M>
-    void takeFrom(SmallVector<T, M>&& other) {
+    void takeFrom(SmallVector<T, M, A>&& other) {
         if (!other.isInline()) {
             if constexpr (M == N) {
                 data_ = other.data_;
@@ -465,6 +482,7 @@ private:
     T* data_ = nullptr; // set to inline_.data() by every constructor
     usize size_ = 0;
     usize capacity_ = N;
+    CY_NO_UNIQUE_ADDRESS A alloc_{};
     CY_NO_UNIQUE_ADDRESS detail::InlineStorage<T, N> inline_;
 };
 

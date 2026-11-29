@@ -6,24 +6,27 @@
 // (never reused) instead of wrapping around: a stale handle can never become valid again.
 //
 // Not thread-safe: wrap it in your own lock or keep one pool per thread.
+// Memory comes from the allocator policy `A` (the hookable global heap by default).
 //
 // Copyright (c) 2026 MrMybal CyberAlien - MIT License
 #pragma once
 
+#include "cysokl/containers/Vector.h"
 #include "cysokl/types/Handle.h"
-
-#include <vector>
 
 namespace cysokl {
 
-template <typename HandleT>
+template <typename HandleT, ContainerAllocator A = GlobalAllocator>
 class HandlePool {
 public:
     using Handle = HandleT;
     using Storage = typename HandleT::Storage;
+    using allocator_type = A;
 
     HandlePool() = default;
-    explicit HandlePool(usize reserveSlots) {
+    explicit HandlePool(const A& allocator) noexcept : generations_(allocator), freeList_(allocator) {}
+    explicit HandlePool(usize reserveSlots, const A& allocator = A())
+        : generations_(allocator), freeList_(allocator) {
         generations_.reserve(reserveSlots);
         freeList_.reserve(reserveSlots);
     }
@@ -98,8 +101,8 @@ public:
     }
 
 private:
-    std::vector<Storage> generations_; ///< Current generation of each slot (0 = retired).
-    std::vector<Storage> freeList_;
+    Vector<Storage, A> generations_; ///< Current generation of each slot (0 = retired).
+    Vector<Storage, A> freeList_;
     usize alive_ = 0;
     usize retired_ = 0;
 };

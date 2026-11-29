@@ -6,12 +6,14 @@
 //                     live on separate cache lines (CY_CACHELINE_SIZE) together with a cached
 //                     copy of the other side's index, so the fast path touches no shared line.
 //
+// Both take an allocator policy as last template parameter (memory/Allocator.h).
+//
 // Copyright (c) 2026 MrMybal CyberAlien - MIT License
 #pragma once
 
 #include "cysokl/containers/detail/VectorOps.h"
 #include "cysokl/diag/Assert.h"
-#include "cysokl/memory/AlignedAlloc.h"
+#include "cysokl/memory/Allocator.h"
 #include "cysokl/memory/ScopeGuard.h"
 #include "cysokl/platform/Macros.h"
 #include "cysokl/types/BitFlags.h"
@@ -34,7 +36,7 @@ namespace detail {
 // ===================================================================================================
 // RingBuffer<T>
 // ===================================================================================================
-template <typename T>
+template <typename T, ContainerAllocator A = GlobalAllocator>
 class RingBuffer {
     static_assert(std::is_nothrow_destructible_v<T>, "RingBuffer<T>: T must be nothrow destructible");
 
@@ -105,24 +107,29 @@ public:
     using size_type = usize;
     using iterator = Iterator<false>;
     using const_iterator = Iterator<true>;
+    using allocator_type = A;
 
     RingBuffer() noexcept = default;
+    explicit RingBuffer(const A& allocator) noexcept : alloc_(allocator) {}
     /// Pre-allocates at least `capacity` slots (rounded up to a power of two).
-    explicit RingBuffer(usize capacity) { reserve(capacity); }
+    explicit RingBuffer(usize capacity, const A& allocator = A()) : alloc_(allocator) { reserve(capacity); }
 
-    RingBuffer(const RingBuffer& other) {
+    RingBuffer(const RingBuffer& other) : RingBuffer(other, other.alloc_) {}
+    RingBuffer(const RingBuffer& other, const A& allocator) : alloc_(allocator) {
         reserve(other.size_);
         for (const T& v : other) {
             emplaceBack(v);
         }
     }
+    /// Steals the buffer together with the allocator.
     RingBuffer(RingBuffer&& other) noexcept
         : slots_(std::exchange(other.slots_, nullptr)), capacity_(std::exchange(other.capacity_, 0)),
-          head_(std::exchange(other.head_, 0)), size_(std::exchange(other.size_, 0)) {}
+          head_(std::exchange(other.head_, 0)), size_(std::exchange(other.size_, 0)), alloc_(other.alloc_) {}
 
+    /// Keeps this buffer's allocator.
     RingBuffer& operator=(const RingBuffer& other) {
         if (this != &other) {
-            RingBuffer copy(other);
+            RingBuffer copy(other, alloc_);
             swap(copy);
         }
         return *this;
@@ -137,7 +144,7 @@ public:
 
     ~RingBuffer() {
         clear();
-        alignedFree(slots_);
+        freeSlots(slots_, capacity_);
     }
 
     void swap(RingBuffer& other) noexcept {
@@ -145,7 +152,10 @@ public:
         std::swap(capacity_, other.capacity_);
         std::swap(head_, other.head_);
         std::swap(size_, other.size_);
+        std::swap(alloc_, other.alloc_);
     }
+
+    [[nodiscard]] const A& allocator() const noexcept { return alloc_; }
 
     [[nodiscard]] usize size() const noexcept { return size_; }
     [[nodiscard]] usize capacity() const noexcept { return capacity_; }
@@ -255,13 +265,19 @@ public:
 private:
     static constexpr usize kAlign = alignof(T) > alignof(std::max_align_t) ? alignof(T) : alignof(std::max_align_t);
 
-    static T* allocateSlots(usize capacity) {
+    T* allocateSlots(usize capacity) const {
         const usize bytes = capacity * sizeof(T);
-        void* mem = alignedAlloc(bytes, kAlign);
+        void* mem = alloc_.allocate(bytes, kAlign);
         if (CY_UNLIKELY(mem == nullptr)) {
             detail::ringOutOfMemory(bytes);
         }
         return static_cast<T*>(mem);
+    }
+
+    void freeSlots(T* slots, usize capacity) const noexcept {
+        if (slots != nullptr) {
+            alloc_.deallocate(slots, capacity * sizeof(T), kAlign);
+        }
     }
 
     /// Moves the (possibly wrapped) contents to the start of `fresh`.
@@ -273,12 +289,12 @@ private:
 
     void reallocate(usize newCapacity) {
         T* fresh = allocateSlots(newCapacity);
-        auto freeGuard = makeScopeGuard([&]() noexcept { alignedFree(fresh); });
+        auto freeGuard = makeScopeGuard([&]() noexcept { freeSlots(fresh, newCapacity); });
         if (size_ > 0) {
             relocateInto(fresh);
         }
         freeGuard.dismiss();
-        alignedFree(slots_);
+        freeSlots(slots_, capacity_);
         slots_ = fresh;
         capacity_ = newCapacity;
         head_ = 0;
@@ -289,7 +305,7 @@ private:
     CY_NOINLINE T& growAndEmplace(usize logicalPos, Args&&... args) {
         const usize newCapacity = capacity_ == 0 ? 8 : capacity_ * 2;
         T* fresh = allocateSlots(newCapacity);
-        auto freeGuard = makeScopeGuard([&]() noexcept { alignedFree(fresh); });
+        auto freeGuard = makeScopeGuard([&]() noexcept { freeSlots(fresh, newCapacity); });
         const usize offset = logicalPos == 0 ? 1 : 0;
         // New element first: `args` may reference an element of the old buffer.
         T* element = std::construct_at(fresh + (logicalPos == 0 ? 0 : size_), std::forward<Args>(args)...);
@@ -299,7 +315,7 @@ private:
         }
         elementGuard.dismiss();
         freeGuard.dismiss();
-        alignedFree(slots_);
+        freeSlots(slots_, capacity_);
         slots_ = fresh;
         capacity_ = newCapacity;
         head_ = 0;
@@ -311,6 +327,7 @@ private:
     usize capacity_ = 0; // 0 or a power of two
     usize head_ = 0;
     usize size_ = 0;
+    CY_NO_UNIQUE_ADDRESS A alloc_{};
 };
 
 // ===================================================================================================
@@ -319,17 +336,18 @@ private:
 CY_WARNING_PUSH
 CY_WARNING_DISABLE_MSVC(4324) // padded due to alignas: intended (false-sharing isolation)
 
-template <typename T>
+template <typename T, ContainerAllocator A = GlobalAllocator>
 class SpscRingBuffer {
     static_assert(std::is_nothrow_destructible_v<T>, "SpscRingBuffer<T>: T must be nothrow destructible");
 
+    static constexpr usize kAlign = alignof(T) > CY_CACHELINE_SIZE ? alignof(T) : CY_CACHELINE_SIZE;
+
 public:
     /// Capacity is rounded up to a power of two (at least 2). Allocates once, here.
-    explicit SpscRingBuffer(usize capacity) {
+    explicit SpscRingBuffer(usize capacity, const A& allocator = A()) : alloc_(allocator) {
         capacity_ = nextPow2(capacity < 2 ? usize{2} : capacity);
         mask_ = capacity_ - 1;
-        const usize align = alignof(T) > CY_CACHELINE_SIZE ? alignof(T) : CY_CACHELINE_SIZE;
-        void* mem = alignedAlloc(capacity_ * sizeof(T), align);
+        void* mem = alloc_.allocate(capacity_ * sizeof(T), kAlign);
         if (CY_UNLIKELY(mem == nullptr)) {
             detail::ringOutOfMemory(capacity_ * sizeof(T));
         }
@@ -345,7 +363,7 @@ public:
         for (usize i = head; i != tail; ++i) {
             std::destroy_at(slots_ + (i & mask_));
         }
-        alignedFree(slots_);
+        alloc_.deallocate(slots_, capacity_ * sizeof(T), kAlign);
     }
 
     // --- producer thread only --------------------------------------------------------------
@@ -430,6 +448,7 @@ private:
     alignas(CY_CACHELINE_SIZE) T* slots_ = nullptr;
     usize mask_ = 0;
     usize capacity_ = 0;
+    CY_NO_UNIQUE_ADDRESS A alloc_{};
 };
 
 CY_WARNING_POP
