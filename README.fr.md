@@ -53,7 +53,7 @@ joueurs (voir [docs/FoundationUtilities.md](docs/FoundationUtilities.md)).
 ## Utilisation depuis un autre projet
 
 ```cmake
-find_package(CySokl 0.1 CONFIG REQUIRED)
+find_package(CySokl 0.2 CONFIG REQUIRED)
 target_link_libraries(MaCible PRIVATE CySokl::CySokl)
 ```
 

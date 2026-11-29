@@ -11,10 +11,10 @@
 #include <compare>
 
 #define CYSOKL_VERSION_MAJOR 0
-#define CYSOKL_VERSION_MINOR 1
+#define CYSOKL_VERSION_MINOR 2
 #define CYSOKL_VERSION_PATCH 0
 
-/// Encoded as M*1000000 + m*10000 + p (e.g. 0.1.0 -> 10000) for `#if CYSOKL_VERSION >= ...` checks.
+/// Encoded as M*1000000 + m*10000 + p (e.g. 0.2.0 -> 20000) for `#if CYSOKL_VERSION >= ...` checks.
 #define CYSOKL_VERSION (CYSOKL_VERSION_MAJOR * 1000000 + CYSOKL_VERSION_MINOR * 10000 + CYSOKL_VERSION_PATCH)
 #define CYSOKL_VERSION_STRING                                                                      \
     CY_STRINGIFY(CYSOKL_VERSION_MAJOR) "." CY_STRINGIFY(CYSOKL_VERSION_MINOR) "." CY_STRINGIFY(CYSOKL_VERSION_PATCH)
@@ -51,7 +51,7 @@ inline constexpr Version kCySoklVersion{CYSOKL_VERSION_MAJOR, CYSOKL_VERSION_MIN
 /// Version of the compiled CySokl library actually linked (detects header/library mismatches).
 [[nodiscard]] CYSOKL_API Version linkedVersion() noexcept;
 
-/// "0.1.0"
+/// "0.2.0"
 [[nodiscard]] CYSOKL_API const char* versionString() noexcept;
 
 } // namespace cysokl

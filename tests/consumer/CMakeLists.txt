@@ -3,7 +3,7 @@
 cmake_minimum_required(VERSION 3.24)
 project(CySoklConsumer LANGUAGES CXX)
 
-find_package(CySokl 0.1 CONFIG REQUIRED)
+find_package(CySokl 0.2 CONFIG REQUIRED)
 if(NOT TARGET CySokl::CySokl)
     message(FATAL_ERROR "CySokl::CySokl target missing from the installed package")
 endif()

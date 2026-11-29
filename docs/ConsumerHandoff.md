@@ -1,6 +1,6 @@
 # Consumer handoff — CySkalyr & Cyngine Core
 
-Contract offered by **CySokl 0.1.0** to the layers built on top of it. Everything listed here is
+Contract offered by **CySokl 0.2.0** to the layers built on top of it. Everything listed here is
 implemented, tested (see [Validation.md](Validation.md)) and installed by
 `cmake --install <build> --prefix <prefix>`.
 
@@ -9,7 +9,7 @@ implemented, tested (see [Validation.md](Validation.md)) and installed by
 ### Installed package (recommended)
 
 ```cmake
-find_package(CySokl 0.1 CONFIG REQUIRED)       # SameMajorVersion compatibility
+find_package(CySokl 0.2 CONFIG REQUIRED)       # SameMajorVersion compatibility
 target_link_libraries(CySkalyr PUBLIC CySokl::CySokl)
 ```
 
@@ -25,7 +25,7 @@ Installed tree:
 ```text
 <prefix>/include/cysokl/...                       public headers (no sources, no OS headers)
 <prefix>/lib/cysokl.lib | libcysokl.a             (cysokld.lib / libcysokld.a in Debug)
-<prefix>/bin/cysokl.dll | lib/libcysokl.so.0.1     shared build only (import library in lib/ on Windows)
+<prefix>/bin/cysokl.dll | lib/libcysokl.so.0.2     shared build only (import library in lib/ on Windows)
 <prefix>/lib/cmake/CySokl/CySoklConfig.cmake      + CySoklConfigVersion.cmake, CySoklTargets*.cmake
 <prefix>/share/doc/CySokl/LICENSE, README.md
 ```
@@ -55,7 +55,7 @@ the CPU-info cache / backend clamp. Every module that links its **own** copy get
 | Setup | Build | When |
 |---|---|---|
 | **Static** (default) | `CYSOKL_BUILD_SHARED=OFF` → `cysokl.lib` / `libcysokl.a` | monolithic executables, tools, or when CySokl is linked into exactly one module (e.g. only the Core DLL) |
-| **Shared** | `CYSOKL_BUILD_SHARED=ON` → `cysokl.dll` + import lib / `libcysokl.so.0.1` / `libcysokl.0.1.dylib` | Cyngine Core as a DLL + plugins / hot-reloadable modules that all link `CySokl::CySokl` |
+| **Shared** | `CYSOKL_BUILD_SHARED=ON` → `cysokl.dll` + import lib / `libcysokl.so.0.2` / `libcysokl.0.2.dylib` | Cyngine Core as a DLL + plugins / hot-reloadable modules that all link `CySokl::CySokl` |
 
 With the shared build, `CySokl::CySokl` propagates `CYSOKL_SHARED=1`, so `CYSOKL_API` becomes
 `dllimport` in consumers (default visibility on ELF / Mach-O; the library itself is built with

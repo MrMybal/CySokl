@@ -63,7 +63,7 @@ or `python scripts/build.py` (finds Visual Studio automatically on Windows).
 ## Use from another project
 
 ```cmake
-find_package(CySokl 0.1 CONFIG REQUIRED)
+find_package(CySokl 0.2 CONFIG REQUIRED)
 target_link_libraries(MyTarget PRIVATE CySokl::CySokl)
 ```
 

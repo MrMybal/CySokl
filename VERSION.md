@@ -3,10 +3,12 @@
 The version is defined once in `include/cysokl/types/Version.h` (`CYSOKL_VERSION_MAJOR/MINOR/PATCH`)
 and read by `CMakeLists.txt`. The installed package uses `SameMajorVersion` compatibility.
 
-## Unreleased — Jalon 4 (foundation additions)
+## 0.2.0 — 2026-11-29
 
-The version macros still read 0.1.0. These changes alter template signatures (the containers gain
-an allocator parameter) and add exported symbols: release them as **0.2.0**.
+Jalon 4: foundation additions. The minor version changes because template signatures change (the
+containers gain an allocator parameter) and exported symbols are added; the shared library is now
+SOVERSION 0.2. `find_package(CySokl 0.1 ...)` still resolves to this release (`SameMajorVersion`),
+but code that needs the types below must request 0.2.
 
 - **Allocators** — `Allocator` interface (`allocate` / sized `deallocate` / `reallocate` /
   `name`), `defaultAllocator()`, container policies `GlobalAllocator` (zero bytes) and
