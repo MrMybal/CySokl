@@ -18,6 +18,8 @@
 // Copyright (c) 2026 MrMybal CyberAlien - MIT License
 #pragma once
 
+#include "cysokl/diag/Trace.h"
+
 #include "cysokl/containers/detail/VectorOps.h"
 #include "cysokl/diag/Assert.h"
 #include "cysokl/memory/Allocator.h"
@@ -416,6 +418,7 @@ private:
 
     /// Moves the elements to a new buffer of `newCapacity` (strong exception guarantee).
     void reallocate(usize newCapacity) {
+        CYSOKL_TRACE_SCOPE("CySokl/SmallVector/Reallocate");
         T* fresh = allocateBuffer(newCapacity);
         auto freeGuard = makeScopeGuard([&]() noexcept { freeBuffer(fresh, newCapacity); });
         detail::relocateRange(data_, size_, fresh);
@@ -427,6 +430,7 @@ private:
 
     template <typename... Args>
     CY_NOINLINE T& growAndEmplaceBack(Args&&... args) {
+        CYSOKL_TRACE_SCOPE("CySokl/SmallVector/Grow");
         const usize newCapacity = grownCapacity(size_ + 1);
         T* fresh = allocateBuffer(newCapacity);
         auto freeGuard = makeScopeGuard([&]() noexcept { freeBuffer(fresh, newCapacity); });

@@ -36,6 +36,11 @@ Installed tree:
 (found again by the package config through `find_dependency(Threads)`). Shared builds also
 propagate `CYSOKL_SHARED=1`, and Shipping builds propagate `CYSOKL_BUILD_SHIPPING=1`.
 Private warning and sanitizer flags are not exported to consumers.
+`CYSOKL_TRACE_ENABLED` is also propagated. Instrumented packages resolve their common
+shared CyInsightLib dependency through `find_dependency`; OFF packages have no SDK
+dependency. Keep the exported target's mode in every consumer of instrumented templates.
+The application owns the session and deploys its one tracing DLL/so; see the
+[CyInsightLib integration](../Documentation/Documentation.html#/en/tracing).
 
 ### As a subdirectory
 

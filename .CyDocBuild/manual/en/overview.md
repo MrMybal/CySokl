@@ -4,7 +4,7 @@ title: CySokl
 description: Choose the foundation components for your C++20 application.
 section: Guides
 order: 0
-revision: 1
+revision: 2
 next: quickstart
 ---
 
@@ -22,6 +22,7 @@ shared library when several modules need the same process-wide state.
 - [Select CPU kernels](doc:platform), [handle failures](doc:diagnostics), or use
   [text, numerics and random generators](doc:utilities).
 - [Diagnose common integration problems](doc:troubleshooting).
+- [Capture application and library traces](doc:tracing) with optional CyInsightLib instrumentation.
 
 ## Responsibilities {#scope}
 
@@ -37,7 +38,8 @@ shared library when several modules need the same process-wide state.
 The umbrella header is `<cysokl/CySokl.h>`. Include individual headers to limit
 compilation work. Public headers avoid OS headers; platform implementation stays
 inside the compiled library. CySokl needs only the C++ standard library and compiler
-intrinsics. CyDoc is separate documentation tooling.
+intrinsics in its default build. Optional CyInsightLib tracing uses a shared runtime;
+CyDoc is separate documentation tooling.
 
 CySkalyr supplies 3D/4D maths; Cyngine Core supplies jobs, plugins, logging and
 specialized allocators. CySokl supplies the allocator interface and CPU capabilities

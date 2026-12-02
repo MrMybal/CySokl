@@ -14,6 +14,7 @@ for (const [source, target] of [
   await copyFile(new URL(`node_modules/${source}`, root), new URL(`licenses/${target}`, output));
 }
 await copyFile(new URL('../LICENSE', root), new URL('licenses/CySokl.txt', output));
+await copyFile(new URL('notices/CyInsightLib.txt', root), new URL('licenses/CyInsightLib.txt', output));
 await writeFile(new URL('generator.json', output), JSON.stringify({
   name: 'CyDoc', version: cydoc.version,
   source: 'https://github.com/MrMybal/CyDoc/tree/v0.2.0',

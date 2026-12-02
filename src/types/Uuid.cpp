@@ -9,6 +9,7 @@
 #endif
 #include <stdlib.h>
 
+#include "cysokl/diag/Trace.h"
 #include "cysokl/types/Uuid.h"
 
 #include "cysokl/platform/Endian.h"
@@ -28,7 +29,7 @@ namespace {
 // SHA-1 (only used for name-based UUIDs; not a security primitive here)
 // ---------------------------------------------------------------------------------------------------
 class Sha1 {
-public:
+  public:
     void update(const void* data, usize size) noexcept {
         const auto* p = static_cast<const unsigned char*>(data);
         totalBytes_ += size;
@@ -61,7 +62,7 @@ public:
         }
     }
 
-private:
+  private:
     void compress(const unsigned char* block) noexcept {
         u32 w[80];
         for (usize i = 0; i < 16; ++i) {
@@ -161,6 +162,7 @@ bool secureRandomBytes(void* out, usize size) noexcept {
 }
 
 Uuid Uuid::generateV4() noexcept {
+    CYSOKL_TRACE_SCOPE("CySokl/Uuid/GenerateV4");
     Uuid u;
     if (!secureRandomBytes(u.bytes.data(), u.bytes.size())) {
         CY_PANIC("Uuid::generateV4: the operating system random generator failed");
@@ -170,6 +172,7 @@ Uuid Uuid::generateV4() noexcept {
 }
 
 Uuid Uuid::generateV5(const Uuid& nameSpace, std::string_view name) noexcept {
+    CYSOKL_TRACE_SCOPE("CySokl/Uuid/GenerateV5");
     Sha1 sha;
     sha.update(nameSpace.bytes.data(), nameSpace.bytes.size());
     sha.update(name.data(), name.size());

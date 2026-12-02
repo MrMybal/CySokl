@@ -7,6 +7,13 @@ and read by `CMakeLists.txt`. The installed package uses `SameMajorVersion` comp
 
 ## Documentation and distribution
 
+Optional CyInsightLib integration is available through `CYSOKL_TRACE` (OFF by
+default). Instrumented builds share the application's runtime and report allocation
+requests, container growth, name interning, UUID generation, initial CPU detection
+and diagnostics. The example application owns the session and writes `.cytrace`.
+The [tracing guide](Documentation/Documentation.html#/en/tracing) documents setup,
+installed consumers and lifecycle rules. The default library remains dependency-free.
+
 The 0.2.0 API is documented in the complete English/French
 [local manual](Documentation/Documentation.html#/en/overview), generated with CyDoc 0.2.0.
 CMake installs the complete manual, both READMEs and version histories. The C++ API

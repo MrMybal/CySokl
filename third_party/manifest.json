@@ -1,5 +1,16 @@
 {
   "project": "CySokl",
-  "policy": "zero external dependency: C++20 standard library and compiler intrinsics only; nothing is downloaded at configure or build time",
-  "dependencies": []
+  "policy": "Default build: C++20 standard library and compiler intrinsics only, no download. Explicit CYSOKL_TRACE opt-in may resolve the optional profiling runtime.",
+  "dependencies": [],
+  "optional_dependencies": [
+    {
+      "name": "CyInsightLib",
+      "version": "0.1.0",
+      "source": "https://github.com/MrMybal/CyInsightLib.git",
+      "revision": "fc67532b4e4d4a848820e537b594ccb003ef3895",
+      "license": "MIT",
+      "enabled_by": "CYSOKL_TRACE",
+      "default": false
+    }
+  ]
 }

@@ -80,6 +80,8 @@ def check_policies() -> None:
                 stripped = line.strip()
                 if stripped.startswith("#") or "MATCHES" in line or "message(" in line:
                     continue  # comments and the guard that rejects these flags
+                if label == "network download" and path == ROOT / "cmake" / "CySoklTrace.cmake":
+                    continue  # Explicitly opt-in SDK acquisition, guarded before resolving dependencies.
                 if regex.search(line):
                     problems.append(f"{path.relative_to(ROOT)}:{line_no}: {label}: {stripped}")
     for header in sorted((ROOT / "include" / "cysokl").rglob("*.h")):
@@ -91,7 +93,10 @@ def check_policies() -> None:
         problems.append("third_party/manifest.json lists dependencies")
     if problems:
         raise AssertionError("; ".join(problems))
-    cy.log("policies OK: no OS header in include/, no -march=native, no fast-math, no download, no dependency")
+    trace_module = (ROOT / "cmake" / "CySoklTrace.cmake").read_text(encoding="utf-8")
+    if not trace_module.startswith("# Optional instrumentation.") or "if(NOT CYSOKL_TRACE)\n    return()\nendif()" not in trace_module:
+        raise AssertionError("optional tracing must return before dependency resolution when OFF")
+    cy.log("policies OK: no OS header, native ISA or fast-math; default build has no download/dependency")
 
 
 # ---------------------------------------------------------------------------------------------------

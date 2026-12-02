@@ -27,6 +27,8 @@ option(CYSOKL_SANITIZE_THREAD "Build with ThreadSanitizer (GCC/Clang, not Window
 option(CYSOKL_WARNINGS_AS_ERRORS "Treat compiler warnings as errors for CySokl targets" OFF)
 option(CYSOKL_INSTALL "Generate the install / package export rules" ${PROJECT_IS_TOP_LEVEL})
 option(CYSOKL_BUILD_SHARED "Build CySokl as a shared library (one Name table / assert handler per process across DLLs and plugins)" OFF)
+option(CYSOKL_TRACE "Instrument CySokl with the application's shared CyInsightLib runtime" OFF)
+option(CYSOKL_TRACE_FETCH "Fetch the pinned CyInsightLib if tracing is enabled and no target/package is available" ON)
 # Build tier (platform/Platform.h). Empty: derived from NDEBUG (Debug or Development).
 # "Shipping" defines CYSOKL_BUILD_SHIPPING=1 for CySokl and for every consumer of CySokl::CySokl.
 set(CYSOKL_BUILD_TIER "" CACHE STRING "Build tier: empty (Debug / Development from NDEBUG) or Shipping")
@@ -151,6 +153,8 @@ endfunction()
 # ---------------------------------------------------------------------------
 # CySokl::CySokl
 # ---------------------------------------------------------------------------
+# Build a fetched runtime after sanitizer settings, so its STL ABI matches consumers.
+include(cmake/CySoklTrace.cmake)
 set(CYSOKL_SOURCES
     src/platform/Cpu.cpp
     src/memory/AlignedAlloc.cpp
@@ -193,6 +197,11 @@ target_include_directories(cysokl
 set(THREADS_PREFER_PTHREAD_FLAG ON)
 find_package(Threads REQUIRED)
 target_link_libraries(cysokl PUBLIC Threads::Threads)
+target_compile_definitions(cysokl PUBLIC CYSOKL_TRACE_ENABLED=$<BOOL:${CYSOKL_TRACE}>)
+if(CYSOKL_TRACE)
+    # Templates and application scopes must use the same runtime and instrumentation mode.
+    target_link_libraries(cysokl PUBLIC CyInsightLib::CyInsightLib)
+endif()
 set_target_properties(cysokl PROPERTIES
     EXPORT_NAME CySokl
     OUTPUT_NAME cysokl
@@ -234,6 +243,13 @@ if(CYSOKL_BUILD_TESTS)
     # The public API must work in exception-free builds.
     cysokl_add_test(cysokl_no_exceptions_smoke tests/NoExceptionsSmoke.cpp NO_EXCEPTIONS)
 
+    # Compile this fixture without CySokl's target: OFF needs neither SDK headers nor a runtime.
+    add_executable(cysokl_trace_disabled tests/TraceDisabled.cpp)
+    cysokl_apply_compiler_flags(cysokl_trace_disabled NO_EXCEPTIONS)
+    target_include_directories(cysokl_trace_disabled PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
+    target_compile_definitions(cysokl_trace_disabled PRIVATE CYSOKL_TRACE_ENABLED=0)
+    add_test(NAME cysokl_trace_disabled COMMAND cysokl_trace_disabled)
+
     if(CYSOKL_BUILD_SHARED)
         # Two modules (an executable and a plugin shared library) must share one CySokl state.
         add_library(cysokl_test_plugin SHARED tests/SharedPlugin.cpp)
@@ -244,6 +260,15 @@ if(CYSOKL_BUILD_TESTS)
         set_target_properties(cysokl_test_plugin PROPERTIES CXX_VISIBILITY_PRESET hidden)
         cysokl_add_test(cysokl_shared_state_across_modules tests/SharedStateAcrossModules.cpp)
         target_link_libraries(cysokl_shared_state_across_modules PRIVATE cysokl_test_plugin)
+    endif()
+
+    if(CYSOKL_TRACE)
+        cysokl_add_test(cysokl_trace_integration tests/TraceIntegration.cpp)
+        target_link_libraries(cysokl_trace_integration PRIVATE CyInsightLib::Trace)
+        if(CYSOKL_BUILD_SHARED)
+            target_compile_definitions(cysokl_trace_integration PRIVATE CYSOKL_TRACE_TEST_PLUGIN=1)
+            target_link_libraries(cysokl_trace_integration PRIVATE cysokl_test_plugin)
+        endif()
     endif()
 
     # Public headers must never include OS headers (windows.h, unistd.h, pthread.h, sys/...).
@@ -289,7 +314,7 @@ if(CYSOKL_BUILD_MEASUREMENTS)
 endif()
 
 if(CYSOKL_BUILD_EXAMPLES)
-    foreach(_example IN ITEMS CpuDetectAndHandles InternedNamesAndUuid ZeroAllocContainers)
+    foreach(_example IN ITEMS CpuDetectAndHandles InternedNamesAndUuid ZeroAllocContainers CyInsightCapture)
         add_executable(cysokl_example_${_example} examples/${_example}.cpp)
         cysokl_apply_compiler_flags(cysokl_example_${_example})
         target_link_libraries(cysokl_example_${_example} PRIVATE CySokl::CySokl)
@@ -304,6 +329,20 @@ if(CYSOKL_BUILD_EXAMPLES)
                 set_tests_properties(cysokl_example_${_example} PROPERTIES
                     ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:${CYSOKL_CLANG_RT_DIR}")
             endif()
+        endif()
+    endforeach()
+endif()
+
+# The application binaries, not the library, deploy the one shared tracing runtime.
+if(WIN32 AND CYSOKL_TRACE)
+    get_property(_cysokl_targets DIRECTORY PROPERTY BUILDSYSTEM_TARGETS)
+    foreach(_target IN LISTS _cysokl_targets)
+        get_target_property(_type ${_target} TYPE)
+        if(_type STREQUAL "EXECUTABLE" AND NOT _target STREQUAL "cysokl_trace_disabled")
+            add_custom_command(TARGET ${_target} POST_BUILD
+                COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                    $<TARGET_FILE:CyInsightLib::CyInsightLib> $<TARGET_FILE_DIR:${_target}>
+                VERBATIM)
         endif()
     endforeach()
 endif()

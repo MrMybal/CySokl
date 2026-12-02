@@ -8,6 +8,14 @@ Le paquet installé utilise la compatibilité `SameMajorVersion`.
 
 ## Documentation et distribution
 
+L'intégration CyInsightLib optionnelle utilise `CYSOKL_TRACE` (OFF par défaut).
+Les compilations instrumentées partagent le runtime de l'application et signalent
+les demandes d'allocation, croissances de conteneurs, internements de noms,
+générations d'UUID, détection CPU initiale et diagnostics. L'exemple possède la
+session et écrit une capture `.cytrace`. Le
+[guide de traçage](Documentation/Documentation.html#/fr/tracing) décrit la préparation,
+les consommateurs installés et les durées de vie. La bibliothèque par défaut reste sans dépendance.
+
 L'API 0.2.0 est décrite dans le [manuel local](Documentation/Documentation.html#/fr/overview)
 anglais/français complet, généré avec CyDoc 0.2.0. CMake installe le manuel complet,
 les deux README et historiques. Ces ajouts documentaires ne changent ni l'API C++

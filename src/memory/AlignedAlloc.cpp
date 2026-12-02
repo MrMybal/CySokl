@@ -3,6 +3,7 @@
 // Copyright (c) 2026 MrMybal CyberAlien - MIT License
 #include "cysokl/memory/AlignedAlloc.h"
 
+#include "cysokl/diag/Trace.h"
 #include "cysokl/types/BitFlags.h"
 
 #include <atomic>
@@ -19,6 +20,7 @@ namespace {
 AllocatorHooks gHookStorage{};
 std::atomic<const AllocatorHooks*> gHooks{nullptr};
 std::atomic<bool> gInUse{false};
+CYSOKL_TRACE_VALUE_DEFINE(kAllocationBytes, "CySokl/Memory/RequestedBytes", "bytes", UInt64);
 
 void* systemAlignedAlloc(usize size, usize alignment) noexcept {
 #if CYSOKL_OS_WINDOWS
@@ -52,6 +54,8 @@ void* alignedAlloc(usize size, usize alignment) noexcept {
     if (!isPow2(alignment)) {
         return nullptr;
     }
+    CYSOKL_TRACE_SCOPE("CySokl/Memory/Allocate");
+    CYSOKL_TRACE_VALUE_SET(kAllocationBytes, size);
     const AllocatorHooks* hooks = gHooks.load(std::memory_order_acquire);
     void* ptr = hooks != nullptr ? hooks->allocate(size, alignment, hooks->user) : systemAlignedAlloc(size, alignment);
     if (ptr != nullptr && !gInUse.load(std::memory_order_relaxed)) {
@@ -64,6 +68,7 @@ void alignedFree(void* ptr) noexcept {
     if (ptr == nullptr) {
         return;
     }
+    CYSOKL_TRACE_SCOPE("CySokl/Memory/Free");
     const AllocatorHooks* hooks = gHooks.load(std::memory_order_acquire);
     if (hooks != nullptr) {
         hooks->deallocate(ptr, hooks->user);
@@ -88,6 +93,8 @@ bool setAllocatorHooks(const AllocatorHooks* hooks) noexcept {
     return true;
 }
 
-bool allocatorInUse() noexcept { return gInUse.load(std::memory_order_relaxed); }
+bool allocatorInUse() noexcept {
+    return gInUse.load(std::memory_order_relaxed);
+}
 
 } // namespace cysokl

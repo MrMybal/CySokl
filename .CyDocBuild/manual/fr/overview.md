@@ -4,7 +4,7 @@ title: CySokl
 description: Choisir les composants de base de votre application C++20.
 section: Guides
 order: 0
-sourceRevision: 1
+sourceRevision: 2
 next: quickstart
 ---
 
@@ -23,6 +23,7 @@ même état à l'échelle du processus.
 - [Sélectionner les fonctions CPU](doc:platform), [traiter les erreurs](doc:diagnostics)
   ou utiliser les [outils de texte, calcul et génération aléatoire](doc:utilities).
 - [Résoudre les problèmes d'intégration courants](doc:troubleshooting).
+- [Capturer les traces de l'application et de la bibliothèque](doc:tracing) avec l'instrumentation CyInsightLib optionnelle.
 
 ## Responsabilités {#scope}
 
@@ -38,8 +39,9 @@ même état à l'échelle du processus.
 Le header global est `<cysokl/CySokl.h>`. Inclure les headers individuels permet de
 limiter le travail de compilation. Les headers publics évitent les headers système ;
 l'implémentation propre aux plateformes reste dans la bibliothèque compilée. CySokl
-utilise seulement la bibliothèque standard C++ et les intrinsèques du compilateur.
-CyDoc est un outil de documentation distinct.
+utilise seulement la bibliothèque standard C++ et les intrinsèques du compilateur
+par défaut. Le traçage CyInsightLib optionnel utilise un runtime partagé ; CyDoc
+est un outil de documentation distinct.
 
 CySkalyr fournit les mathématiques 3D/4D ; Cyngine Core fournit les tâches, plugins,
 journaux et allocateurs spécialisés. CySokl fournit l'interface d'allocation et les

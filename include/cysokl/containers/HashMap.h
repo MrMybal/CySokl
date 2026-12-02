@@ -28,6 +28,8 @@
 // Copyright (c) 2026 MrMybal CyberAlien - MIT License
 #pragma once
 
+#include "cysokl/diag/Trace.h"
+
 #include "cysokl/containers/Span.h"
 #include "cysokl/diag/Assert.h"
 #include "cysokl/hash/Hasher.h"
@@ -297,6 +299,7 @@ private:
     }
 
     void rehash(usize newCapacity) {
+        CYSOKL_TRACE_SCOPE("CySokl/HashMap/Rehash");
         Entry* const oldEntries = entries_;
         const u8* const oldTags = tags_;
         const usize oldCapacity = capacity_;

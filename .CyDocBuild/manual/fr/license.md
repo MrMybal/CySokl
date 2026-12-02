@@ -5,7 +5,7 @@ description: Conditions CySokl et notices des outils de documentation distincts.
 section: Référence
 parent: overview
 order: 100
-sourceRevision: 1
+sourceRevision: 2
 ---
 
 ## CySokl {#cysokl}
@@ -15,8 +15,11 @@ Conserver le copyright et la notice d'autorisation dans les copies ou parties
 substantielles distribuées. Le logiciel est fourni sans garantie. Le texte complet
 figure dans [LICENSE](DocData/licenses/CySokl.txt).
 
-La bibliothèque C++ compilée utilise seulement la bibliothèque standard et les
-intrinsèques du compilateur ; elle n'embarque pas de bibliothèque tierce. XXH64 est
+La compilation C++ par défaut utilise seulement la bibliothèque standard et les
+intrinsèques du compilateur. Le profilage optionnel utilise
+[CyInsightLib](https://github.com/MrMybal/CyInsightLib), sous
+[MIT](DocData/licenses/CyInsightLib.txt), comme runtime partagé si le traçage est actif.
+XXH64 est
 implémenté depuis sa spécification publique, sans importer l'implémentation xxHash.
 
 ## Documentation {#documentation}

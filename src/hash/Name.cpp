@@ -15,6 +15,7 @@
 #include "cysokl/hash/Name.h"
 
 #include "cysokl/diag/Assert.h"
+#include "cysokl/diag/Trace.h"
 #include "cysokl/hash/Hash.h"
 #include "cysokl/memory/AlignedAlloc.h"
 #include "cysokl/types/BitFlags.h"
@@ -290,6 +291,7 @@ public:
         if (const u32 id = findExact(text, hash); id != 0) {
             return id;
         }
+        CYSOKL_TRACE_SCOPE("CySokl/Name/Intern");
         ExactShard& shard = exact_[hash >> (64 - kShardBits)];
         std::unique_lock lock(shard.index.mutex);
         if (const u32 id = findExactIn(shard, text, hash); id != 0) {

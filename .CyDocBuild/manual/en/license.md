@@ -5,7 +5,7 @@ description: CySokl terms and the separate documentation toolchain notices.
 section: Reference
 parent: overview
 order: 100
-revision: 1
+revision: 2
 ---
 
 ## CySokl {#cysokl}
@@ -15,8 +15,10 @@ Retain the copyright and permission notice when distributing copies or substanti
 portions. The software is supplied without warranty. The complete terms are in
 [LICENSE](DocData/licenses/CySokl.txt).
 
-The compiled C++ library uses only the standard library and compiler intrinsics;
-it does not bundle third-party libraries. XXH64 is implemented from its public
+The default C++ build uses only the standard library and compiler intrinsics.
+Optional profiling uses [CyInsightLib](https://github.com/MrMybal/CyInsightLib),
+under [MIT](DocData/licenses/CyInsightLib.txt), as a shared runtime when tracing is enabled.
+XXH64 is implemented from its public
 specification rather than importing the xxHash implementation.
 
 ## Documentation {#documentation}

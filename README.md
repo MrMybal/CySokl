@@ -20,7 +20,7 @@
 
 **CySokl** is the C++20 foundation library of the **Cyngine** ecosystem. It supplies
 portable types, CPU/SIMD detection, containers, identifiers, allocators and diagnostics
-for games, plugins and tools. It has **zero third-party C++ dependencies**, builds
+for games, plugins and tools. It has **zero mandatory third-party C++ dependencies**, builds
 as a static library by default, and supports shared linkage for process-wide state.
 
 > **0.2.0** adds allocator policies, hash containers, dense slot maps and foundation
@@ -76,7 +76,7 @@ python scripts/build.py --install-prefix build/install
 
 The helper configures Release, builds the library and examples, runs tests and
 installs the package. It finds the Visual Studio environment automatically on Windows.
-The C++ build downloads nothing.
+The default C++ build downloads nothing.
 
 From your consumer project:
 
@@ -91,6 +91,23 @@ from a local checkout or installed package for the searchable English/French man
 Keep its adjacent `DocData/` directory; reading requires no server or Node.js.
 
 ## Source, build and required libraries
+
+### Debugging and profiling
+
+Enable the optional [CyInsightLib integration](Documentation/Documentation.html#/en/tracing)
+to collect CySokl and application scopes in one application-owned session:
+
+```sh
+python scripts/build.py --compiler cl --config RelWithDebInfo --build-dir build/trace --trace
+build/trace/cysokl_example_CyInsightCapture.exe
+```
+
+The example writes `cysokl.cytrace`. `CYSOKL_TRACE=OFF` is the default and needs no SDK.
+ON reuses the parent application's shared runtime or an installed package, otherwise
+fetching the pinned private GitHub revision. Use `--cyinsight-source` for local sources
+or `CYSOKL_TRACE_FETCH=OFF` with an installed package. On Linux, select `g++` and omit
+`.exe`. The [guide](Documentation/Documentation.html#/en/tracing) covers DLL deployment,
+logs, allocation request sizes, buffer growth and thread/session lifetimes.
 
 <details>
 <summary>Presets and build options</summary>
@@ -116,9 +133,11 @@ On Linux, use `linux-gcc-release`. Other presets are listed in
 | `CYSOKL_WARNINGS_AS_ERRORS` | OFF | `/WX` or `-Werror` |
 | `CYSOKL_BUILD_SHARED` | OFF | One state shared by executable and plugins |
 | `CYSOKL_BUILD_TIER` | empty | `Shipping` disables ensure reports |
+| `CYSOKL_TRACE` | OFF | Optional CyInsightLib scopes, metrics and diagnostic logs |
+| `CYSOKL_TRACE_FETCH` | ON | Permit SDK retrieval only for an enabled trace build |
 
 Presets enable tests, examples and warnings as errors. Use `add_subdirectory` and
-the same exported target to embed a source checkout. The C++ library requires
+the same exported target to embed a source checkout. The default C++ library requires
 only the standard library, compiler intrinsics and the platform thread support
 resolved by CMake. Documentation generation uses a separate pinned toolchain.
 
@@ -129,13 +148,14 @@ resolved by CMake. Documentation generation uses a separate pinned toolchain.
 ## License
 
 **[MIT](LICENSE)** — Copyright © 2026 MrMybal CyberAlien.
-CySokl bundles no third-party C++ library. Its XXH64 implementation follows the
+The default CySokl build bundles no third-party C++ library. Its XXH64 implementation follows the
 public specification rather than importing xxHash source.
 
 The documentation has separate generation tools and reader notices:
 
 | Library · source | License · terms | Use / scope |
 | --- | --- | --- |
+| [CyInsightLib 0.1.0](https://github.com/MrMybal/CyInsightLib) | [MIT](Documentation/DocData/licenses/CyInsightLib.txt) | Optional shared profiling runtime, enabled only by `CYSOKL_TRACE` |
 | [CyDoc 0.2.0](https://github.com/MrMybal/CyDoc/tree/v0.2.0) | [MIT](Documentation/DocData/licenses/CyDoc.txt) | HTML manual reader and generation; independent of the C++ runtime |
 | [marked](https://github.com/markedjs/marked) | [MIT](Documentation/DocData/licenses/marked.txt) | Build-time Markdown compilation |
 | [PrismJS](https://github.com/PrismJS/prism) | [MIT](Documentation/DocData/licenses/PrismJS.txt) | Build-time code highlighting |

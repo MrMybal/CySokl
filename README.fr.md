@@ -20,7 +20,7 @@
 
 **CySokl** est la bibliothèque socle C++20 de l'écosystème **Cyngine**. Elle fournit
 types portables, détection CPU/SIMD, conteneurs, identifiants, allocateurs et diagnostics
-aux jeux, plugins et outils. Elle a **zéro dépendance C++ tierce**, se compile en
+aux jeux, plugins et outils. Elle a **zéro dépendance C++ tierce obligatoire**, se compile en
 statique par défaut et propose une liaison partagée pour l'état commun du processus.
 
 > **0.2.0** ajoute les politiques d'allocation, conteneurs de hachage, slot maps denses
@@ -78,7 +78,7 @@ python scripts/build.py --install-prefix build/install
 
 Le script configure Release, compile bibliothèque et exemples, lance les tests et
 installe le paquet. Il trouve automatiquement l'environnement Visual Studio sous
-Windows. La compilation C++ ne télécharge rien.
+Windows. La compilation C++ par défaut ne télécharge rien.
 
 Depuis le projet consommateur :
 
@@ -94,6 +94,25 @@ avec recherche. Conserver son dossier `DocData/` adjacent ; la lecture ne néces
 ni serveur ni Node.js.
 
 ## Sources, compilation et bibliothèques nécessaires
+
+### Débogage et profilage
+
+Activer l'[intégration CyInsightLib](Documentation/Documentation.html#/fr/tracing)
+optionnelle pour réunir les portées de CySokl et de l'application dans une session
+possédée par l'application :
+
+```sh
+python scripts/build.py --compiler cl --config RelWithDebInfo --build-dir build/trace --trace
+build/trace/cysokl_example_CyInsightCapture.exe
+```
+
+L'exemple écrit `cysokl.cytrace`. `CYSOKL_TRACE=OFF` est le défaut et ne nécessite
+aucun SDK. ON réutilise le runtime partagé du parent ou un paquet installé, sinon
+récupère la révision GitHub privée épinglée. Utiliser `--cyinsight-source` pour des
+sources locales, ou `CYSOKL_TRACE_FETCH=OFF` avec un paquet installé. Sous Linux,
+sélectionner `g++` et omettre `.exe`. Le [guide](Documentation/Documentation.html#/fr/tracing)
+couvre le déploiement DLL, les logs, les tailles demandées en allocation, la
+croissance des tampons et la durée de vie des threads/sessions.
 
 <details>
 <summary>Préréglages et options de compilation</summary>
@@ -119,10 +138,12 @@ Sous Linux, utiliser `linux-gcc-release`. Les autres préréglages sont dans
 | `CYSOKL_WARNINGS_AS_ERRORS` | OFF | `/WX` ou `-Werror` |
 | `CYSOKL_BUILD_SHARED` | OFF | État commun à l'exécutable et aux plugins |
 | `CYSOKL_BUILD_TIER` | vide | `Shipping` désactive les rapports ensure |
+| `CYSOKL_TRACE` | OFF | Portées, métriques et logs de diagnostic CyInsightLib optionnels |
+| `CYSOKL_TRACE_FETCH` | ON | Autoriser la récupération du SDK uniquement si le traçage est actif |
 
 Les préréglages activent tests, exemples et avertissements comme erreurs. Utiliser
 `add_subdirectory` et la même cible exportée pour intégrer les sources. La
-bibliothèque C++ nécessite seulement la bibliothèque standard, les intrinsèques du
+bibliothèque C++ par défaut nécessite seulement la bibliothèque standard, les intrinsèques du
 compilateur et les threads de la plateforme résolus par CMake. La génération de la
 documentation utilise une chaîne d'outils distincte et épinglée.
 
@@ -133,13 +154,14 @@ documentation utilise une chaîne d'outils distincte et épinglée.
 ## Licence
 
 **[MIT](LICENSE)** — Copyright © 2026 MrMybal CyberAlien.
-CySokl n'embarque aucune bibliothèque C++ tierce. Son implémentation XXH64 suit
+La compilation CySokl par défaut n'embarque aucune bibliothèque C++ tierce. Son implémentation XXH64 suit
 la spécification publique sans importer les sources xxHash.
 
 La documentation dispose de ses propres outils de génération et notices du lecteur :
 
 | Bibliothèque · sources | Licence · texte | Utilisation / périmètre |
 | --- | --- | --- |
+| [CyInsightLib 0.1.0](https://github.com/MrMybal/CyInsightLib) | [MIT](Documentation/DocData/licenses/CyInsightLib.txt) | Runtime partagé de profilage optionnel, activé uniquement par `CYSOKL_TRACE` |
 | [CyDoc 0.2.0](https://github.com/MrMybal/CyDoc/tree/v0.2.0) | [MIT](Documentation/DocData/licenses/CyDoc.txt) | Lecteur HTML et génération du manuel ; distinct du runtime C++ |
 | [marked](https://github.com/markedjs/marked) | [MIT](Documentation/DocData/licenses/marked.txt) | Compilation Markdown à la génération |
 | [PrismJS](https://github.com/PrismJS/prism) | [MIT](Documentation/DocData/licenses/PrismJS.txt) | Coloration du code à la génération |

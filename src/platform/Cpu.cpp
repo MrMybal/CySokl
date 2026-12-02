@@ -3,6 +3,7 @@
 //
 // Copyright (c) 2026 MrMybal CyberAlien - MIT License
 #include "cysokl/platform/Cpu.h"
+#include "cysokl/diag/Trace.h"
 
 #include <atomic>
 #include <cstdio>
@@ -725,6 +726,7 @@ constexpr u8 kNoLimit = 0xFF;
 std::atomic<u8> gBackendLimit{kNoLimit};
 
 CpuInfo detectCpu() noexcept {
+    CYSOKL_TRACE_SCOPE("CySokl/Cpu/Detect");
     CpuInfo info;
     const unsigned hc = std::thread::hardware_concurrency();
     info.logicalCores = hc > 0 ? hc : 1u;

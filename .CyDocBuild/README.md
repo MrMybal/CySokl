@@ -2,7 +2,8 @@
 
 This workspace generates the public English/French manual. It uses **CyDoc 0.2.0**,
 separately from CySokl's C++ build. Reading the exported manual requires neither Node.js
-nor a server. The library itself still has no third-party dependency.
+nor a server. The library's default build has no third-party dependency;
+optional CyInsightLib instrumentation is configured separately by CMake.
 
 With Node.js 22+ and npm installed, run from this directory:
 

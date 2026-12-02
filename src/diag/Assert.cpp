@@ -2,6 +2,7 @@
 //
 // Copyright (c) 2026 MrMybal CyberAlien - MIT License
 #include "cysokl/diag/Assert.h"
+#include "cysokl/diag/Trace.h"
 
 #include <atomic>
 #include <cstdarg>
@@ -70,6 +71,11 @@ AssertAction dispatch(const AssertInfo& info) noexcept {
         abortProcess();
     }
     ++tReportDepth;
+    if (info.kind == AssertKind::Ensure) {
+        CYSOKL_TRACE_LOG(Warning, "CySokl/Diagnostics", info.message[0] != '\0' ? info.message : info.expression);
+    } else {
+        CYSOKL_TRACE_LOG(Error, "CySokl/Diagnostics", info.message[0] != '\0' ? info.message : info.expression);
+    }
     const HandlerSlot slot = loadSlot();
     const AssertAction action =
         slot.handler != nullptr ? slot.handler(info, slot.user) : defaultAssertHandler(info, nullptr);
@@ -164,8 +170,8 @@ bool reportAssertFailure(AssertKind kind, const char* expression, const char* fi
     return apply(info, dispatch(info));
 }
 
-bool reportAssertFailureFmt(AssertKind kind, const char* expression, const char* file, int line,
-                            const char* function, const char* format, ...) noexcept {
+bool reportAssertFailureFmt(AssertKind kind, const char* expression, const char* file, int line, const char* function,
+                            const char* format, ...) noexcept {
     char message[1024];
     message[0] = '\0';
     if (format != nullptr) {

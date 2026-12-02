@@ -45,3 +45,4 @@
 #include "cysokl/thread/SpinLock.h"
 
 #include "cysokl/diag/Assert.h"
+#include "cysokl/diag/Trace.h"

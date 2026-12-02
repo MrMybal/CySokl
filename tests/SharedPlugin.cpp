@@ -2,10 +2,14 @@
 // Test plugin: a shared library of its own, linking the SHARED CySokl.
 #include "SharedPlugin.h"
 
+#include "cysokl/diag/Trace.h"
 #include "cysokl/hash/Name.h"
 #include "cysokl/memory/AlignedAlloc.h"
 
-cysokl::u32 pluginInternName(const char* text) { return cysokl::Name(text).id(); }
+cysokl::u32 pluginInternName(const char* text) {
+    CYSOKL_TRACE_SCOPE("CySokl/TestPlugin/InternName");
+    return cysokl::Name(text).id();
+}
 const char* pluginNameText(cysokl::u32 id) { return cysokl::Name::fromId(id).c_str(); }
 cysokl::AssertHandler pluginAssertHandler() { return cysokl::assertHandler(); }
 bool pluginFailEnsure() {

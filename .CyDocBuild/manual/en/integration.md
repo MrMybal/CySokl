@@ -5,7 +5,7 @@ description: Share one CySokl state across your executable and plugins.
 section: Guides
 parent: overview
 order: 20
-revision: 1
+revision: 2
 ---
 
 ## Consume the exported target {#cmake}
@@ -21,6 +21,8 @@ examples, measurements and shared linkage are opt-in outside the supplied preset
 The target propagates include paths, C++20 and `Threads::Threads`; shared mode also
 propagates `CYSOKL_SHARED=1`, and Shipping mode propagates its build-tier definition.
 Private warning and sanitizer flags are not exported as consumer requirements.
+`CYSOKL_TRACE_ENABLED` records the library's instrumentation mode. Trace-enabled
+builds also propagate the common CyInsightLib runtime; see [tracing](doc:tracing).
 
 ## Choose static or shared linkage {#linkage}
 
@@ -51,6 +53,8 @@ consistent between modules.
 | `CYSOKL_SANITIZE_ADDRESS` | OFF | AddressSanitizer, plus UBSan where configured |
 | `CYSOKL_SANITIZE_THREAD` | OFF | ThreadSanitizer on supported Unix toolchains |
 | `CYSOKL_BUILD_TIER` | empty | `Shipping` disables ensure reports; other tiers follow `NDEBUG` |
+| `CYSOKL_TRACE` | OFF | Emit CyInsightLib scopes and diagnostics into the application's session |
+| `CYSOKL_TRACE_FETCH` | ON | Permit pinned SDK retrieval only when tracing is enabled and no common target/package exists |
 
 Keep the library at the baseline ISA. Compile specialized SIMD kernels separately;
 see [CPU dispatch](doc:platform#dispatch). Avoid global `-march=native`, fast-math,

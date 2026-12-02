@@ -1,8 +1,12 @@
 # CySokl — Architecture
 
 CySokl is the lowest layer of the Cyngine stack: a standalone C++20 library (static by default,
-shared with `CYSOKL_BUILD_SHARED=ON`) with **zero external dependency** (standard library + compiler intrinsics only) that every other Cyngine
+shared with `CYSOKL_BUILD_SHARED=ON`) with **zero mandatory external dependency** (standard library + compiler intrinsics only by default) that every other Cyngine
 component builds on.
+
+`CYSOKL_TRACE=ON` optionally instruments selected slow paths with one shared
+CyInsightLib runtime. The application owns the session; the default OFF build
+needs no SDK, header or network access. See the [tracing manual](../Documentation/Documentation.html#/en/tracing).
 
 ```text
 CySokl        types, macros, CPU/SIMD detection, Name, Uuid, Result, low-level containers, Assert

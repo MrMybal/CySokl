@@ -5,7 +5,7 @@ description: Partager un seul état CySokl entre exécutable et plugins.
 section: Guides
 parent: overview
 order: 20
-sourceRevision: 1
+sourceRevision: 2
 ---
 
 ## Utiliser la cible exportée {#cmake}
@@ -22,6 +22,9 @@ liaison partagée sont optionnels hors des préréglages fournis. La cible trans
 les chemins d'inclusion, C++20 et `Threads::Threads` ; le mode partagé transmet
 aussi `CYSOKL_SHARED=1`, et le mode Shipping sa définition de niveau de compilation.
 Les options privées d'avertissement et de sanitizers ne sont pas imposées aux consommateurs.
+`CYSOKL_TRACE_ENABLED` indique le mode d'instrumentation de la bibliothèque. Les
+compilations instrumentées transmettent aussi le runtime CyInsightLib commun ;
+voir le [traçage](doc:tracing).
 
 ## Choisir une liaison statique ou partagée {#linkage}
 
@@ -52,6 +55,8 @@ compilateur, une bibliothèque d'exécution et un niveau de compilation cohéren
 | `CYSOKL_SANITIZE_ADDRESS` | OFF | AddressSanitizer, avec UBSan selon la configuration |
 | `CYSOKL_SANITIZE_THREAD` | OFF | ThreadSanitizer sur les chaînes Unix compatibles |
 | `CYSOKL_BUILD_TIER` | vide | `Shipping` désactive les rapports ensure ; les autres niveaux suivent `NDEBUG` |
+| `CYSOKL_TRACE` | OFF | Émettre portées et diagnostics CyInsightLib dans la session de l'application |
+| `CYSOKL_TRACE_FETCH` | ON | Autoriser la récupération épinglée du SDK uniquement si le traçage est actif et sans cible/paquet commun |
 
 Conserver l'ISA de base pour la bibliothèque. Compiler les fonctions SIMD
 spécialisées séparément ; voir la [sélection CPU](doc:platform#dispatch). Éviter les

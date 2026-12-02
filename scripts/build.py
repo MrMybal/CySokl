@@ -9,7 +9,8 @@ Examples:
 
 On Windows the Visual Studio developer environment (cl, clang-cl, CMake, Ninja shipped with
 VS 2022) is loaded automatically when the compiler is not already on PATH.
-Zero network access: nothing is downloaded at any point.
+Default builds use no network. --trace may fetch the pinned private CyInsightLib SDK;
+--cyinsight-source selects an existing local checkout instead.
 """
 
 from __future__ import annotations
@@ -133,6 +134,8 @@ def main() -> int:
     parser.add_argument("--tsan", action="store_true", help="ThreadSanitizer (Linux/macOS)")
     parser.add_argument("--no-werror", action="store_true")
     parser.add_argument("--shared", action="store_true", help="build CySokl as a shared library")
+    parser.add_argument("--trace", action="store_true", help="enable optional CyInsightLib tracing (may fetch its private GitHub repository)")
+    parser.add_argument("--cyinsight-source", default=None, help="use a local CyInsightLib source checkout with --trace")
     parser.add_argument("--install-prefix", default=None)
     args = parser.parse_args()
 
@@ -140,7 +143,10 @@ def main() -> int:
     build_dir = ROOT / (args.build_dir or f"build/{args.config.lower()}")
     configure_build(build_dir, args.config, env, compiler=args.compiler, tests=not args.no_tests,
                     measurements=args.measurements, asan=args.asan, tsan=args.tsan, werror=not args.no_werror,
-                    shared=args.shared)
+                    shared=args.shared,
+                    extra=[f"-DCYSOKL_TRACE={'ON' if args.trace else 'OFF'}"] +
+                          ([f"-DFETCHCONTENT_SOURCE_DIR_CYINSIGHTLIB={Path(args.cyinsight_source).resolve()}"]
+                           if args.cyinsight_source else []))
     if not args.no_tests:
         run_tests(build_dir, args.config, env)
     if args.install_prefix:
