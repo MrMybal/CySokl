@@ -49,7 +49,8 @@
 
 ### Per-module API macro
 
-CySokl is static; every Cyngine module that can be a DLL defines its own macro:
+CySokl is static by default and also supports a shared build. Every Cyngine module
+that can be a DLL defines its own macro:
 
 ```cpp
 #if defined(CYRENDER_SHARED)

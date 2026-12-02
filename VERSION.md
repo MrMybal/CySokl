@@ -3,6 +3,32 @@
 The version is defined once in `include/cysokl/types/Version.h` (`CYSOKL_VERSION_MAJOR/MINOR/PATCH`)
 and read by `CMakeLists.txt`. The installed package uses `SameMajorVersion` compatibility.
 
+[Français](VERSION.fr.md)
+
+## Documentation and distribution
+
+The 0.2.0 API is documented in the complete English/French
+[local manual](Documentation/Documentation.html#/en/overview), generated with CyDoc 0.2.0.
+CMake installs the complete manual, both READMEs and version histories. The C++ API
+and library version remain unchanged by these documentation additions.
+
+No Alpha/Beta/Stable maturity designation has been assigned in this project's notes.
+For reproducible bugs, use the [issue tracker](https://github.com/MrMybal/CySokl/issues).
+The documented limitations below are not a list of confirmed bug tickets.
+
+### Compatibility and known limitations
+
+- Name IDs and pointer-derived hashes are process-local. Persist names as text.
+- Static copies in separate DLLs do not share global state; use one shared CySokl.
+- Name case folding is ASCII-only; interned memory is append-only.
+- Version 0.2 changes container template signatures and the shared SOVERSION to 0.2.
+- Windows x64 and Linux x64 have recorded 0.2.0 validation. Android hardware runs
+  describe 0.1.0; the 0.2.0 additions have not been re-run on Android.
+- Windows ARM64 has syntax checks only. macOS execution and Linux Clang execution
+  are not covered by the recorded validation.
+- Containers require external synchronization except for the explicit SPSC queue contract.
+- Allocation failure and contract panics are fatal, including in exception-free builds.
+
 ## 0.2.0 — 2026-11-29
 
 Jalon 4: foundation additions. The minor version changes because template signatures change (the

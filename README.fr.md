@@ -1,80 +1,164 @@
-# CySokl
+<table width="100%">
+  <tr>
+    <td width="300" align="left" valign="top">
+      <a href="Documentation/Documentation.html#/fr/overview">Manuel</a><br>
+      <a href="https://github.com/MrMybal/CySokl">Dépôt</a><br><br>
+      <sub>README</sub><br>
+      <a href="README.md">English</a> · <a href="README.fr.md">Français</a>
+    </td>
+    <td width="400" align="center" valign="middle">
+      <strong>CySokl</strong><br><sub>Bibliothèque socle C++20</sub>
+    </td>
+    <td width="300" align="right" valign="top">
+      <p><sub>Licence de la bibliothèque</sub><br><a href="LICENSE"><strong>MIT</strong></a></p>
+      <p><sub>Version</sub><br><a href="VERSION.fr.md"><strong>0.2.0</strong></a><br><sub>Distribution des sources</sub></p>
+    </td>
+  </tr>
+</table>
 
-**CySokl** est la librairie socle de l'écosystème **Cyngine** : une bibliothèque statique
-**C++20** autonome, **licence MIT, zéro dépendance externe**, légère et rapide à compiler,
-utilisée par `CySkalyr`, `Cyngine Core`, les jeux, plugins et outils.
+<h1 align="center">CySokl</h1>
 
-*English: see [README.md](README.md).*
+**CySokl** est la bibliothèque socle C++20 de l'écosystème **Cyngine**. Elle fournit
+types portables, détection CPU/SIMD, conteneurs, identifiants, allocateurs et diagnostics
+aux jeux, plugins et outils. Elle a **zéro dépendance C++ tierce**, se compile en
+statique par défaut et propose une liaison partagée pour l'état commun du processus.
 
-| Domaine | Headers |
-|---|---|
-| Plateforme | `Platform.h` (macros OS / arch / compilateur), `Macros.h`, `Endian.h`, `Cpu.h` (détection SIMD runtime validée par l'OS) |
-| Types | `Primitives.h`, `BitFlags.h`, `Numeric.h` (casts vérifiés, arithmétique avec détection de dépassement), `Version.h`, `Status.h` (`Result<T>`, `CY_TRY`), `Handle.h` + `HandlePool.h`, `Uuid.h`, `Delegate.h`, `TypeId.h` (identité de type sans RTTI), `Random.h` (PRNG déterministes) |
-| Hachage | `Hash.h` (XXH64, FNV-1a, constexpr), `Hasher.h` (`hashOf`), `Name.h` (chaînes internées, 4 octets, recherches lock-free) |
-| Texte | `FixedString.h` (chaînes inline, formatage printf), `Utf.h` (UTF-8 / UTF-16 / UTF-32 / `wchar_t`) |
-| Conteneurs | `Vector`, `SmallVector`, `FixedVector`, `HashMap`, `HashSet`, `SlotMap`, `RingBuffer`, `SpscRingBuffer`, `FixedBitset`, `DynamicBitset`, `Span` |
-| Mémoire | `Allocator.h` (interface d'allocateur + politiques des conteneurs), `AlignedAlloc.h` (+ hooks d'allocation), `RefCounted.h` (`IntrusivePtr`), `ScopeGuard.h` (`CY_DEFER`) |
-| Threads / diag | `SpinLock.h`, `Assert.h` (handler injectable) |
+> **0.2.0** ajoute les politiques d'allocation, conteneurs de hachage, slot maps denses
+> et utilitaires fondamentaux. Recompiler les consommateurs lors d'un changement
+> de version mineure 0.x. Consulter les [notes de version et limites de compatibilité](VERSION.fr.md).
 
-## Démarrage rapide
+## Utiliser CySokl
+
+Inclure `<cysokl/CySokl.h>` ou seulement les headers nécessaires au module. Lier la
+cible exportée `CySokl::CySokl` depuis CySkalyr, Cyngine Core ou un projet autonome.
+
+| Domaine | Composants |
+| --- | --- |
+| Plateforme | Macros OS, architecture et compilateur ; boutisme ; détection SIMD CPU et système à l'exécution |
+| Types | Primitifs fixes, flags, `Version`, `Status`, `Result<T>`, handles, UUID, callbacks, `TypeId` |
+| Hachage | XXH64 et FNV-1a, hachage par flux et constexpr, `Hasher`, `Name` interné de quatre octets |
+| Conteneurs | `Vector`, `SmallVector`, `FixedVector`, `HashMap`, `HashSet`, `SlotMap`, tampons circulaires, bitsets, `Span` |
+| Mémoire | Interface et politiques d'allocation, stockage aligné, hooks, comptage de références intrusif, gardes de portée |
+| Utilitaires | Chaînes fixes, conversion UTF, arithmétique vérifiée, PRNG déterministes, `SpinLock`, handler d'assertion |
 
 ```cpp
 #include <cysokl/CySokl.h>
-using namespace cysokl;
+#include <cstdio>
 
 int main() {
-    const CpuInfo& cpu = cpuInfo();                       // CPUID + XCR0 / HWCAP / sysctl
-    SmallVector<Name, 8> os = {Name("Spine_01"), Name("Spine_02")}; // 0 allocation
-    const Uuid id = Uuid::generateV5(Uuid::kNamespaceUrl, "/Game/Rock"); // déterministe
-    std::printf("%s : backend %s, %s\n", cpu.brand, toString(cpu.bestBackend), id.toString().c_str());
+    cysokl::SmallVector<cysokl::Name, 8> names;
+    names.emplace_back("Spine_01");
+    const auto id = cysokl::Uuid::generateV5(
+        cysokl::Uuid::kNamespaceUrl, "/Game/Rock");
+    std::printf("%zu %s %s\n", names.size(),
+        cysokl::toString(cysokl::activeCpuBackend()), id.toString().c_str());
 }
 ```
 
-## Compilation
+Utiliser une seule bibliothèque CySokl partagée lorsque noms, hooks d'allocation et
+diagnostics traversent les DLL/plugins. Le [guide d'intégration](docs/ConsumerHandoff.md)
+décrit ce contrat.
 
-Prérequis : CMake 3.24+, un compilateur C++20 (MSVC 19.3x+, clang-cl / Clang 15+, GCC 12+,
-AppleClang 15+, NDK Android r25+). Aucun téléchargement, jamais.
+---
 
-```bash
-cmake --preset windows-msvc-release        # ou linux-gcc-release, macos-release, android-arm64 ...
+## Installation
+
+Compiler les sources avec CMake 3.24+, un compilateur C++20 et un outil tel que Ninja.
+Python 3 est facultatif pour les scripts d'aide. Windows nécessite les outils C++
+Visual Studio ; Linux utilise GCC ou Clang. Des préréglages existent aussi pour
+AppleClang et le NDK Android. La validation 0.2.0 consignée couvre Windows x64 et
+Linux x64 ; les exécutions Android concernent la 0.1.0, tandis que l'exécution
+macOS et Windows ARM64 reste non validée.
+
+```sh
+git clone https://github.com/MrMybal/CySokl.git
+cd CySokl
+python scripts/build.py --install-prefix build/install
+```
+
+Le script configure Release, compile bibliothèque et exemples, lance les tests et
+installe le paquet. Il trouve automatiquement l'environnement Visual Studio sous
+Windows. La compilation C++ ne télécharge rien.
+
+Depuis le projet consommateur :
+
+```cmake
+find_package(CySokl 0.2 CONFIG REQUIRED)
+target_link_libraries(MyTarget PRIVATE CySokl::CySokl)
+```
+
+Faire pointer `CMAKE_PREFIX_PATH` vers le préfixe d'installation absolu. Ouvrir
+[`Documentation/Documentation.html`](Documentation/Documentation.html#/fr/overview)
+depuis les sources locales ou le paquet installé pour consulter le manuel anglais/français
+avec recherche. Conserver son dossier `DocData/` adjacent ; la lecture ne nécessite
+ni serveur ni Node.js.
+
+## Sources, compilation et bibliothèques nécessaires
+
+<details>
+<summary>Préréglages et options de compilation</summary>
+
+Depuis un environnement de compilation configuré :
+
+```sh
+cmake --preset windows-msvc-release
 cmake --build --preset windows-msvc-release
 ctest --preset windows-msvc-release
 ```
 
-ou `python scripts/build.py` (trouve Visual Studio automatiquement sous Windows).
+Sous Linux, utiliser `linux-gcc-release`. Les autres préréglages sont dans
+[CMakePresets.json](CMakePresets.json).
 
-Options : `CYSOKL_BUILD_TESTS`, `CYSOKL_BUILD_EXAMPLES`, `CYSOKL_BUILD_MEASUREMENTS`,
-`CYSOKL_SANITIZE_ADDRESS` (ASan + UBSan), `CYSOKL_SANITIZE_THREAD` (TSan),
-`CYSOKL_WARNINGS_AS_ERRORS`, `CYSOKL_BUILD_SHARED` (bibliothèque partagée DLL / .so / .dylib :
-une seule table `Name` et un seul handler d'assert pour l'exécutable, Core et les plugins) —
-toutes OFF par défaut. `CYSOKL_BUILD_TIER=Shipping` sélectionne le niveau de build livré aux
-joueurs (voir [docs/FoundationUtilities.md](docs/FoundationUtilities.md)).
+| Option | Défaut | Effet |
+| --- | --- | --- |
+| `CYSOKL_BUILD_TESTS` | OFF | Tests de régression et contrôles des headers publics |
+| `CYSOKL_BUILD_EXAMPLES` | OFF | Trois exemples exécutables |
+| `CYSOKL_BUILD_MEASUREMENTS` | OFF | Exécutable de mesure |
+| `CYSOKL_SANITIZE_ADDRESS` | OFF | ASan, avec UBSan sur les chaînes Clang/GCC configurées |
+| `CYSOKL_SANITIZE_THREAD` | OFF | TSan sur les chaînes Linux/macOS compatibles |
+| `CYSOKL_WARNINGS_AS_ERRORS` | OFF | `/WX` ou `-Werror` |
+| `CYSOKL_BUILD_SHARED` | OFF | État commun à l'exécutable et aux plugins |
+| `CYSOKL_BUILD_TIER` | vide | `Shipping` désactive les rapports ensure |
 
-## Utilisation depuis un autre projet
+Les préréglages activent tests, exemples et avertissements comme erreurs. Utiliser
+`add_subdirectory` et la même cible exportée pour intégrer les sources. La
+bibliothèque C++ nécessite seulement la bibliothèque standard, les intrinsèques du
+compilateur et les threads de la plateforme résolus par CMake. La génération de la
+documentation utilise une chaîne d'outils distincte et épinglée.
 
-```cmake
-find_package(CySokl 0.2 CONFIG REQUIRED)
-target_link_libraries(MaCible PRIVATE CySokl::CySokl)
-```
+</details>
 
-Installation : `cmake --install <build> --prefix <préfixe>`. Le contrat offert à CySkalyr et à
-Cyngine Core est décrit dans [docs/ConsumerHandoff.md](docs/ConsumerHandoff.md).
-
-## Validation
-
-`python scripts/validate.py [--wsl] [--android]` : contrôles de politique (aucun header OS dans
-`include/`, ni `-march=native`, ni fast-math, ni téléchargement), matrice complète avec
-ASan/UBSan/TSan, installation + consommateur `find_package`, mesures rapides. Résultats :
-[docs/Validation.md](docs/Validation.md).
-
-## Documentation
-
-[Architecture](docs/Architecture.md) · [Conventions & macros](docs/ConventionsAndMacros.md) ·
-[Conteneurs & mémoire](docs/ContainersAndMemory.md) · [Name, Uuid & hachage](docs/NameUuidAndHashing.md) ·
-[Utilitaires de fondation](docs/FoundationUtilities.md) ·
-[Validation](docs/Validation.md) · [Handoff consommateurs](docs/ConsumerHandoff.md) ·
-[Plan d'exécution](docs/ExecutionPlan.md)
+---
 
 ## Licence
 
-MIT — Copyright © 2026 MrMybal CyberAlien. Voir [LICENSE](LICENSE).
+**[MIT](LICENSE)** — Copyright © 2026 MrMybal CyberAlien.
+CySokl n'embarque aucune bibliothèque C++ tierce. Son implémentation XXH64 suit
+la spécification publique sans importer les sources xxHash.
+
+La documentation dispose de ses propres outils de génération et notices du lecteur :
+
+| Bibliothèque · sources | Licence · texte | Utilisation / périmètre |
+| --- | --- | --- |
+| [CyDoc 0.2.0](https://github.com/MrMybal/CyDoc/tree/v0.2.0) | [MIT](Documentation/DocData/licenses/CyDoc.txt) | Lecteur HTML et génération du manuel ; distinct du runtime C++ |
+| [marked](https://github.com/markedjs/marked) | [MIT](Documentation/DocData/licenses/marked.txt) | Compilation Markdown à la génération |
+| [PrismJS](https://github.com/PrismJS/prism) | [MIT](Documentation/DocData/licenses/PrismJS.txt) | Coloration du code à la génération |
+| [esbuild](https://github.com/evanw/esbuild) | [MIT](Documentation/DocData/licenses/esbuild.txt) | Assemblage du lecteur à la génération |
+
+Le tableau indexe les notices complètes conservées dans `Documentation/DocData/licenses/`.
+
+## Références et liens
+
+- [Manuel français](Documentation/Documentation.html#/fr/overview) · [English manual](Documentation/Documentation.html#/en/overview)
+- [Notes de version](VERSION.fr.md) · [Dépôt des sources](https://github.com/MrMybal/CySokl) · [Suivi des problèmes](https://github.com/MrMybal/CySokl/issues)
+- [Architecture](docs/Architecture.md) · [Conventions et macros](docs/ConventionsAndMacros.md)
+- [Conteneurs et mémoire](docs/ContainersAndMemory.md) · [Noms, UUID et hachage](docs/NameUuidAndHashing.md) · [Utilitaires fondamentaux](docs/FoundationUtilities.md)
+- [Intégration des consommateurs](docs/ConsumerHandoff.md) · [Exemples](examples)
+
+<details>
+<summary><strong>AI Usage</strong></summary>
+
+- [Guide principal du manuel](Documentation/DocAI.md) — pages disponibles, routes et contrat du lecteur.
+- [Compiler et intégrer CySokl](docs/ConsumerHandoff.md) — consommateurs et frontières entre modules.
+
+</details>

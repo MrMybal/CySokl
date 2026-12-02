@@ -28,11 +28,14 @@ Installed tree:
 <prefix>/bin/cysokl.dll | lib/libcysokl.so.0.2     shared build only (import library in lib/ on Windows)
 <prefix>/lib/cmake/CySokl/CySoklConfig.cmake      + CySoklConfigVersion.cmake, CySoklTargets*.cmake
 <prefix>/share/doc/CySokl/LICENSE, README.md
+<prefix>/share/doc/CySokl/README.fr.md, VERSION.md, VERSION.fr.md
+<prefix>/share/doc/CySokl/Documentation/Documentation.html + DocData/ + DocAI.md
 ```
 
 `CySokl::CySokl` propagates: the include directory, `cxx_std_20`, and `Threads::Threads`
-(found again by the package config through `find_dependency(Threads)`). It propagates **no**
-compile option, warning flag, sanitizer flag or definition.
+(found again by the package config through `find_dependency(Threads)`). Shared builds also
+propagate `CYSOKL_SHARED=1`, and Shipping builds propagate `CYSOKL_BUILD_SHIPPING=1`.
+Private warning and sanitizer flags are not exported to consumers.
 
 ### As a subdirectory
 
