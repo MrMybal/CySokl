@@ -27,6 +27,11 @@
 
 #include "cysokl/text/Utf.h"
 #include "cysokl/text/FixedString.h"
+#include "cysokl/text/Parse.h"
+#include "cysokl/text/String.h"
+
+#include "cysokl/io/Path.h"
+#include "cysokl/io/FileSystem.h"
 
 #include "cysokl/containers/Span.h"
 #include "cysokl/containers/SmallVector.h"
@@ -43,6 +48,10 @@
 #include "cysokl/memory/ScopeGuard.h"
 
 #include "cysokl/thread/SpinLock.h"
+#include "cysokl/thread/Mutex.h"
+#include "cysokl/thread/Thread.h"
+
+#include "cysokl/time/Clock.h"
 
 #include "cysokl/diag/Assert.h"
 #include "cysokl/diag/Trace.h"

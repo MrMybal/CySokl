@@ -1,8 +1,9 @@
 # Foundation utilities
 
-Small building blocks added in Jalon 4: type identity, text, checked numerics, random numbers,
-locking and build tiers. Containers, allocators and reference counting are described in
-[ContainersAndMemory.md](ContainersAndMemory.md).
+Small building blocks added in Jalon 4 (type identity, text, checked numerics, random numbers,
+locking and build tiers), and the system layer requested by Cyngine (growable strings, parsing,
+paths and files, threads, clocks). Containers, allocators and reference counting are described
+in [ContainersAndMemory.md](ContainersAndMemory.md).
 
 ## Type identity (`types/TypeId.h`)
 
@@ -48,6 +49,112 @@ wide[r.written] = L'\0';                                      // r.complete() te
   `(nullptr, 0)` to measure). Decoding is strict (overlong forms, surrogates, out-of-range values
   and truncated sequences are rejected). Everything is `constexpr`.
 - Text inside Cyngine is UTF-8; UTF-16 only exists at OS boundaries.
+
+## Growable strings (`text/String.h`)
+
+```cpp
+String name("Player");
+name.appendFormat(" #%u", index);
+BasicString<AllocatorRef> label(frameArena);     // the same string on any Allocator
+HashMap<String, Entity> byName;                  // string_view lookups work
+```
+
+- `String` is `BasicString<GlobalAllocator>`, 32 bytes. Up to 15 bytes of text live in the
+  object; longer text goes to the allocator. Always NUL-terminated; `size()` counts bytes.
+- Same vocabulary as `FixedString` (`assign`, `append`, `appendFormat`, `appendCodePoint`,
+  `startsWith`, `endsWith`, `find`, `contains`, `truncate`, `popBack`, `setLength`), plus
+  `reserve`, `resize`, `shrinkToFit`, `insert`, `erase`, `substr`, `swap`, `format`.
+- Allocator rules of the containers: copy construction copies the allocator, copy assignment
+  keeps the destination's, move and swap transfer it. Out of memory is fatal (`CY_PANIC`).
+- A string may be passed to its own `assign`, `append` or `insert`.
+- No `operator+` (it invites temporaries: use `append` or `format`), no UTF-8 validation.
+
+## Parsing text (`text/Parse.h`)
+
+```cpp
+const Result<i64> frames = parseInteger("1000");
+const Result<f64> scale  = parseNumber(" 0.5 ");     // blanks around the value are ignored
+const Result<bool> on    = parseBool("On");          // true/false, yes/no, on/off, 1/0
+if (equalsIgnoreCase(key, "TickRate")) { ... }
+```
+
+- `parseInteger` (sign, decimal or `0x`), `parseUnsigned`, `parseNumber`, `parseBool`. The whole
+  text must be the value: `"12x"` is an error, not 12. `InvalidData` when the text is not a value
+  of that kind, `OutOfRange` when it does not fit; `inf` and `nan` are refused. Never an
+  approximate value, never the C locale.
+- `parseNumber` checks the form itself, then converts with `std::from_chars` when the standard
+  library has it for floating point, `strtod` otherwise: the nearest double either way.
+- `trim`, `trimLeft`, `trimRight`, `equalsIgnoreCase`, `compareIgnoreCase`,
+  `startsWithIgnoreCase`, `findIgnoreCase`, `toLowerAscii`, `toUpperAscii`: `constexpr`, ASCII
+  only (configuration keys and command names), no locale table.
+
+## Paths and files (`io/Path.h`, `io/FileSystem.h`)
+
+```cpp
+Path saves = fs::executablePath().parent() / "Saved";
+CY_TRY(fs::createDirectories(saves));
+CY_TRY(fs::writeFileAtomic(saves / "slot1.cysave", bytes));   // never a half-written file
+Vector<u8> content;
+CY_TRY(fs::readFile(saves / "slot1.cysave", content));
+```
+
+- `Path` is UTF-8 text with `/` separators on every platform (a `\` given on Windows becomes
+  `/`), stored tidy (no trailing or doubled separator). Purely lexical: `root`, `isAbsolute`,
+  `filename`, `stem`, `extension`, `parent`, `operator/`, `replaceExtension`, `normalized`.
+  Roots: `/`; on Windows also `C:/`, `C:` (drive-relative) and `//server/share/`. Comparison is
+  byte-wise, hence case-sensitive everywhere.
+- `cysokl::fs`: `stat`, `exists`, `isFile`, `isDirectory`, `createDirectories`, `listDirectory`
+  (sorted by name, identical on every machine), `remove`, `removeAll` (never follows a link to a
+  directory), `rename` (replaces the destination in one step), `copyFile`, `readFile`,
+  `readTextFile`, `writeFile`, `writeFileAtomic` (writes beside, flushes, renames),
+  `executablePath`, `currentDirectory`, `temporaryDirectory`, `absolute`.
+- `fs::File`: `open`, `read`, `write`, `readExact`, `writeAll`, `size`, `position`, `seek`,
+  `flush`, `close`. Unbuffered: every `write` is a system call.
+- Errors are `Status` / `Result` (`NotFound`, `AlreadyExists`, `PermissionDenied`,
+  `InvalidArgument`, `OutOfRange`, `IoError`), never exceptions. Paths longer than 260
+  characters work on Windows.
+- On Windows a file just written or renamed can be held briefly by another process (antivirus,
+  indexer): `remove`, `removeAll` and `rename` retry for at most about 0.13 s.
+- Everything is synchronous and creates no thread. Not provided: asynchronous reads, memory-mapped
+  files, directory watching, symbolic links.
+
+## Threads and waiting (`thread/Mutex.h`, `thread/Thread.h`)
+
+```cpp
+Mutex mutex;
+ConditionVariable ready;
+{ LockGuard<Mutex> lock(mutex);  while (!done) ready.wait(mutex); }
+
+Thread worker;
+CY_TRY(worker.start([&] { run(); }, {.name = "Worker 1"}));
+worker.join();                                   // the destructor joins too
+```
+
+- `Mutex`: not recursive, on the system primitive (an 8-byte slim lock on Windows,
+  `pthread_mutex_t` elsewhere). Constant-initialised on Windows, Linux and Android: a global one
+  works before `main` and during static destruction. Use `SpinLock` for a few instructions,
+  `Mutex` for anything that may wait.
+- `ConditionVariable`: `wait`, `waitFor` (nanoseconds), `notifyOne`, `notifyAll`. Wake-ups may be
+  spurious: test the condition in a loop.
+- `Thread`: `start(entry, {name, stackSize})`, `join`, `joinable`, `id`. The entry is a
+  `SmallFunction<void(), 48>`: no allocation to carry it. The name shows in debuggers and crash
+  dumps (Linux keeps 15 bytes).
+- `thisThread::id`, `setName`, `yield`, `sleepFor`.
+- No pool or scheduler here: CySokl never starts a thread of its own; `Thread` is the primitive
+  a host's executor is built on.
+
+## Clocks (`time/Clock.h`)
+
+```cpp
+const u64 start = monotonicNanoseconds();
+work();
+const u64 elapsed = monotonicNanoseconds() - start;
+```
+
+- `monotonicNanoseconds()` never goes back and ignores changes of the date: measure with it.
+- `systemNanoseconds()` is the calendar clock (UTC, since 1970): date things with it.
+- `kNanosecondsPerMicrosecond`, `kNanosecondsPerMillisecond`, `kNanosecondsPerSecond`.
+- Neither is a simulation clock: game time advances by fixed steps counted in integers.
 
 ## Checked numerics (`types/Numeric.h`)
 

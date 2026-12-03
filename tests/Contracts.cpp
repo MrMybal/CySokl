@@ -416,9 +416,14 @@ CYSOKL_TEST(Assert_InjectableHandler) {
         }
     }
     CHECK_EQ(ensureFailures, 5);
+    // A Shipping build keeps the condition and reports nothing (CYSOKL_ENABLE_ENSURES is 0).
+#if CYSOKL_ENABLE_ENSURES
     CHECK_EQ(log.count, beforeEnsure + 1);
     CHECK(log.lastKind == AssertKind::Ensure);
     CHECK_EQ(log.lastMessage, std::string("iteration 0"));
+#else
+    CHECK_EQ(log.count, beforeEnsure);
+#endif
     CHECK(CY_ENSURE(counter == 2));
 
     setAssertHandler(nullptr);

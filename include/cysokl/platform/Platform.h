@@ -182,8 +182,14 @@
 // Only CYSOKL_BUILD_SHIPPING is meant to be set by the build system; the other two are derived.
 // Every module of a process must agree on the tier.
 // ---------------------------------------------------------------------------------------------------
+// Cyngine: the tier comes from the build configuration (CYNGINE_BUILD_SHIPPING, set by CyngineBuild
+// for every module), so every module of the process agrees.
 #if !defined(CYSOKL_BUILD_SHIPPING)
+#if defined(CYNGINE_BUILD_SHIPPING)
+#define CYSOKL_BUILD_SHIPPING CYNGINE_BUILD_SHIPPING
+#else
 #define CYSOKL_BUILD_SHIPPING 0
+#endif
 #endif
 
 #if CYSOKL_BUILD_SHIPPING && CYSOKL_DEBUG

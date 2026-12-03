@@ -11,7 +11,7 @@
     </td>
     <td width="300" align="right" valign="top">
       <p><sub>Library license</sub><br><a href="LICENSE"><strong>MIT</strong></a></p>
-      <p><sub>Version</sub><br><a href="VERSION.md"><strong>0.2.0</strong></a><br><sub>Source distribution</sub></p>
+      <p><sub>Version</sub><br><a href="VERSION.md"><strong>0.3.0</strong></a><br><sub>Source distribution</sub></p>
     </td>
   </tr>
 </table>
@@ -23,8 +23,8 @@ portable types, CPU/SIMD detection, containers, identifiers, allocators and diag
 for games, plugins and tools. It has **zero mandatory third-party C++ dependencies**, builds
 as a static library by default, and supports shared linkage for process-wide state.
 
-> **0.2.0** adds allocator policies, hash containers, dense slot maps and foundation
-> utilities. Rebuild consumers when changing a 0.x minor version. Read the
+> **0.3.0** adds growable strings, text parsing, paths and files, threads, mutexes and
+> clocks. Rebuild consumers when changing a 0.x minor version. Read the
 > [version notes and compatibility limits](VERSION.md).
 
 ## Use CySokl
@@ -39,7 +39,9 @@ Include `<cysokl/CySokl.h>` or just the headers your module needs. Link the expo
 | Hashing | XXH64 and FNV-1a, streaming and constexpr hashing, `Hasher`, four-byte interned `Name` |
 | Containers | `Vector`, `SmallVector`, `FixedVector`, `HashMap`, `HashSet`, `SlotMap`, ring buffers, bitsets, `Span` |
 | Memory | Allocator interface and policies, aligned storage, allocation hooks, intrusive reference counting, scope guards |
-| Utilities | Fixed strings, UTF transcoding, checked arithmetic, deterministic PRNGs, `SpinLock`, assertion handler |
+| Text | Fixed and growable strings, UTF transcoding, number and boolean parsing, ASCII helpers |
+| System | Paths, files and directories, atomic file replacement, `Mutex`, `ConditionVariable`, `Thread`, clocks |
+| Utilities | Checked arithmetic, deterministic PRNGs, `SpinLock`, assertion handler |
 
 ```cpp
 #include <cysokl/CySokl.h>
@@ -65,7 +67,7 @@ DLL/plugin boundaries. The [integration guide](docs/ConsumerHandoff.md) explains
 Build from source with CMake 3.24+, a C++20 compiler and a build tool such as Ninja.
 Python 3 is optional for the helper scripts. Windows needs Visual Studio C++ tools;
 Linux uses GCC or Clang. Presets also exist for AppleClang and Android NDK.
-The recorded 0.2.0 validation covers Windows x64 and Linux x64; Android execution
+The recorded 0.3.0 validation covers Windows x64 and Linux x64; Android execution
 results cover 0.1.0, while macOS and Windows ARM64 execution remain unvalidated.
 
 ```sh
@@ -81,7 +83,7 @@ The default C++ build downloads nothing.
 From your consumer project:
 
 ```cmake
-find_package(CySokl 0.2 CONFIG REQUIRED)
+find_package(CySokl 0.3 CONFIG REQUIRED)
 target_link_libraries(MyTarget PRIVATE CySokl::CySokl)
 ```
 

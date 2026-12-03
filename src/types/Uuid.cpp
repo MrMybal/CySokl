@@ -22,6 +22,12 @@
 #include <sys/random.h>
 #endif
 
+#if CYSOKL_OS_WINDOWS && defined(_MSC_VER)
+// When this file is compiled together with others (unity build), <stdlib.h> may already have
+// been included without _CRT_RAND_S. Repeating the UCRT's own declaration is valid either way.
+extern "C" _ACRTIMP errno_t __cdecl rand_s(unsigned int* randomValue);
+#endif
+
 namespace cysokl {
 namespace {
 

@@ -23,6 +23,10 @@ under `/W4 /WX` or `-Wall -Wextra -Wpedantic -Wconversion -Wshadow -Werror`, bui
 | `cysokl_types_and_diag_regression` | 1 | `Status`, `Result<T>` (lifetime accounting, 4 assignment transitions, move-only, `Result<void>`), `CY_TRY` / `CY_TRY_ASSIGN`, `value()`-on-error death test, `GenHandle` packing, **HandlePool ABA** + generation-exhaustion retirement, Uuid v4 (100 000 unique, bit balance, 8 threads), Uuid v5 reference vectors, parse/format, `FunctionRef`, `SmallFunction`, assert handler from 8 threads, `CY_DEFER` |
 | `cysokl_containers_regression` | 2 | `SmallVector` (inline→heap, insert/erase/resize, self-aliasing growth, copy/move/swap across storage kinds, move-only, alignas(64), **strong exception guarantee**, 20 000-step randomized differential vs `std::vector` with exact live-object counts), `FixedVector` (+ overflow / `at()` death tests), `RingBuffer` (wrap + growth order, overwrite history, differential vs `std::deque`), `SpscRingBuffer` (cache-line layout, semantics, **1 M-item ordered 2-thread stress**, non-trivial-type stress), `FixedBitset`, `DynamicBitset` (differential vs `std::vector<bool>`) |
 | `cysokl_foundation_regression` | 4 | allocator policies (sizes, propagation on copy / move / swap, every block returned with its exact size and alignment), `Vector` (differential vs `std::vector`), `hashOf`, `HashMap` (**differential vs `std::unordered_map`**, wrap-around on tiny tables, total-collision hasher, heterogeneous lookup, aliasing arguments during growth, `at()` death test), `HashSet` (differential vs `std::unordered_set`), `TypeId`, `SlotMap` (differential, slot retirement), `IntrusivePtr` (hierarchies, custom deleter, **8-thread stress**), `SpinLock` (8-thread mutual exclusion), UTF decoding table + **round trip of every code point**, `FixedString` truncation and formatting, `fitsIn` / overflow arithmetic (**exhaustive on 8-bit operands**), `checkedCast` death test, PRNG **published reference vectors** and distribution checks, build tier |
+| `cysokl_string_regression` | Cyngine | `String` inline / heap storage, construction forms, copy / move, growth, **self-aliasing** `assign` / `append` / `insert`, insert / erase / resize / reserve, formatting and UTF-8, search and comparison, hash equal to `string_view`, allocator propagation with a size-checking allocator, use in containers |
+| `cysokl_parse_regression` | Cyngine | ASCII helpers (also as `static_assert`), integers (sign, `0x`, limits, overflow), unsigned, floating point (nearest value, `inf` / `nan` refused), booleans |
+| `cysokl_filesystem_regression` | Cyngine | `Path` tidying, roots (POSIX, drive, share), filename / stem / extension, parent, join, normalisation, compare and hash; real files in a scratch directory: well-known places, directories and `stat`, whole-file reads / writes, `writeFileAtomic`, sorted listing, remove / rename / copy, `File`, paths over 260 characters |
+| `cysokl_thread_regression` | Cyngine | `Mutex` (constant-initialised before `main`, mutual exclusion, `tryLock`), `ConditionVariable` hand-over and timeout, `Thread` start / join / identity / move / joining destructor, `thisThread`, both clocks |
 | `cysokl_no_exceptions_smoke` | 2 + 4 | whole API compiled with `-fno-exceptions` / `_HAS_EXCEPTIONS=0` |
 | `cysokl_shared_state_across_modules` | shared build | executable + separate plugin shared library share one `Name` table, assert handler, `CpuInfo` / backend clamp and allocator state |
 | `cysokl_example_*` | 3 | the three examples run as smoke tests |
@@ -31,6 +35,21 @@ under `/W4 /WX` or `-Wall -Wextra -Wpedantic -Wconversion -Wshadow -Werror`, bui
 
 The non-trivial element type used by the container tests owns heap memory, so ASan reports any
 double destruction, leak or use-after-destroy; global constructor/destructor counters must balance.
+
+## Cyngine additions — 2026-12-04
+
+After the additions requested by Cyngine (`String`, `Parse`, `Path`, `FileSystem`, `Mutex`,
+`Thread`, `Clock`) and four new suites (42 test cases), on the same machine:
+
+| Scope | Result |
+|---|---|
+| `python scripts/validate.py` (Windows: MSVC, clang-cl, ASan, shared, install, ARM64 syntax check) | every step passes, 16/16 tests (17/17 shared) |
+| `python scripts/validate.py` in WSL (GCC 13 Debug / Release / ASan+UBSan / TSan, shared, Clang 18, install) | every step passes |
+| `python scripts/validate_cyngine.py --wsl`: Clang 23.1.7, engine toolchain, Debug / Development / Test / Shipping, Windows and Linux | 12/12 in each of the 8 builds |
+| same with `--cyinsight-source` (trace on in Debug / Development / Test, as in the engine) | 13/13 in each of the 6 builds |
+| unity build of all sources (Clang 23.1.7, Windows and Linux) | builds, 12/12 |
+
+Not re-run: Android, measurements.
 
 ## Jalon 4 re-validation — 2026-11-29
 

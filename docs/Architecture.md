@@ -26,8 +26,10 @@ Cyngine Core  modules, plugins, hot-reload, job system, memory, profiling, logs,
 | Generational handles, `HandlePool`, `SlotMap` | Windowing / OS abstraction (CySlyn) |
 | `Status` / `Result<T>` without mandatory exceptions | Allocator *implementations* (arenas, pools, tracking: Cyngine Core, through the `Allocator` interface or the hooks) |
 | `Uuid` v4 / v5, XXH64, FNV-1a, `Name` interning, `TypeId` without RTTI | Reflection, object model, garbage collection (Cyngine Core) |
-| `Vector`, `SmallVector`, `FixedVector`, `HashMap`, `HashSet`, `RingBuffer`, `SpscRingBuffer`, bitsets, `FunctionRef`, `SmallFunction` | Mutexes, job system, MPMC queues (Cyngine Core) |
-| `FixedString`, UTF-8 / UTF-16 / UTF-32 transcoding | Localisation, text shaping |
+| `Vector`, `SmallVector`, `FixedVector`, `HashMap`, `HashSet`, `RingBuffer`, `SpscRingBuffer`, bitsets, `FunctionRef`, `SmallFunction` | Thread pools, job system, MPMC queues (Cyngine Core) |
+| `FixedString`, `String`, UTF-8 / UTF-16 / UTF-32 transcoding, number and boolean parsing | Localisation, text shaping |
+| `Path`, synchronous files and directories, atomic file replacement | Asynchronous I/O, packages, file watching (Cyngine Core, CyPakyr) |
+| `Mutex`, `ConditionVariable`, `Thread`, monotonic and calendar clocks | Simulation time (Cyngine Core) |
 | `Allocator` interface + container policies, `alignedAlloc` + allocation hooks, `RefCounted` / `IntrusivePtr`, `CY_DEFER` | |
 | `SpinLock`, deterministic PRNGs (`Pcg32`, `Xoshiro256`), build tiers, assertion macros with an injectable handler | Random distributions over vectors / shapes (CySkalyr) |
 
@@ -55,7 +57,11 @@ include/cysokl/
              Hasher.h       hashOf, hashOfAll, Hasher / EqualTo (defaults of the hash containers)
              Name.h         interned strings, 4 bytes, O(1) compare, lock-free lookups
   text/      FixedString.h  FixedString<N>: inline, NUL-terminated, printf formatting
+             String.h       String / BasicString<A>: growable, 15 bytes inline, allocator policy
+             Parse.h        parseInteger / parseUnsigned / parseNumber / parseBool, ASCII helpers
              Utf.h          UTF-8 / UTF-16 / UTF-32 / wchar_t transcoding (constexpr, no allocation)
+  io/        Path.h         Path: UTF-8, '/' separators, lexical decomposition and composition
+             FileSystem.h   cysokl::fs: queries, directories, whole files, writeFileAtomic, File
   containers/Span.h         Span, ByteSpan, StrView, subspanClamped
              SmallVector.h  SBO vector
              Vector.h       heap-only dynamic array (SmallVector<T, 0>)
@@ -70,11 +76,14 @@ include/cysokl/
              RefCounted.h   RefCounted<T>, LocalRefCounted<T>, IntrusivePtr<T>, makeRef
              ScopeGuard.h   ScopeGuard, makeScopeGuard, CY_DEFER
   thread/    SpinLock.h     SpinLock, LockGuard<L>
+             Mutex.h        Mutex, ConditionVariable (system primitives)
+             Thread.h       Thread, thisThread::id / setName / yield / sleepFor
+  time/      Clock.h        monotonicNanoseconds, systemNanoseconds
   diag/      Assert.h       CY_ASSERT, CY_ASSERT_MSG, CY_VERIFY, CY_ENSURE, CY_PANIC, setAssertHandler
 src/                        OS-specific code (the ONLY place where <windows.h>, <unistd.h>, sysctl... appear)
 tests/                      contracts, regressions, measurements, consumer project
 examples/                   CpuDetectAndHandles, InternedNamesAndUuid, ZeroAllocContainers
-scripts/                    build.py, validate.py, build_android.py
+scripts/                    build.py, validate.py, validate_cyngine.py, build_android.py
 ```
 
 ## Design rules

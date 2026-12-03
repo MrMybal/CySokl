@@ -180,7 +180,9 @@ def windows_arm64_syntax_check(env: dict[str, str]) -> None:
     """Compiles every source for aarch64-pc-windows-msvc in syntax-only mode (clang-cl): covers the
     Windows ARM64 code paths without needing the ARM64 MSVC libraries."""
     clang_cl = cy.tool("clang-cl", env)
-    sources = sorted([*(ROOT / "src").rglob("*.cpp"), *(ROOT / "tests").glob("*.cpp"),
+    # TraceIntegration.cpp needs the optional CyInsightLib SDK headers; the trace build covers it.
+    sources = sorted([*(ROOT / "src").rglob("*.cpp"),
+                      *(p for p in (ROOT / "tests").glob("*.cpp") if p.name != "TraceIntegration.cpp"),
                       *(ROOT / "examples").glob("*.cpp")])
     failures = []
     for source in sources:

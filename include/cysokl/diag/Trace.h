@@ -4,8 +4,14 @@
 // Copyright (c) 2026 MrMybal CyberAlien - MIT License
 #pragma once
 
+// Cyngine: the trace is on or off for the whole build. CyngineBuild defines CYINSIGHTLIB_ENABLED
+// for every module, and this library follows it.
 #ifndef CYSOKL_TRACE_ENABLED
+#if defined(CYINSIGHTLIB_ENABLED)
+#define CYSOKL_TRACE_ENABLED CYINSIGHTLIB_ENABLED
+#else
 #define CYSOKL_TRACE_ENABLED 0
+#endif
 #endif
 
 #if CYSOKL_TRACE_ENABLED

@@ -41,6 +41,45 @@ if(CYSOKL_SANITIZE_ADDRESS AND CYSOKL_SANITIZE_THREAD)
     message(FATAL_ERROR "CYSOKL_SANITIZE_ADDRESS and CYSOKL_SANITIZE_THREAD are mutually exclusive")
 endif()
 
+# Cyngine build conditions (docs/BuildManifest.md). The engine compiles CySokl's sources itself;
+# these options reproduce its compiler options and its four build tiers in a standalone build.
+option(CYSOKL_CYNGINE_STRICT "Compile CySokl targets with the warning, floating-point and C runtime options of Cyngine (Clang only)" OFF)
+set(CYSOKL_CYNGINE_TIER "" CACHE STRING "Reproduce a Cyngine build tier: empty, Debug, Development, Test or Shipping (implies CYSOKL_CYNGINE_STRICT)")
+set_property(CACHE CYSOKL_CYNGINE_TIER PROPERTY STRINGS "" Debug Development Test Shipping)
+if(NOT CYSOKL_CYNGINE_TIER STREQUAL "")
+    if(NOT CYSOKL_CYNGINE_TIER MATCHES "^(Debug|Development|Test|Shipping)$")
+        message(FATAL_ERROR "CYSOKL_CYNGINE_TIER must be empty, Debug, Development, Test or Shipping (got '${CYSOKL_CYNGINE_TIER}')")
+    endif()
+    if(NOT PROJECT_IS_TOP_LEVEL)
+        message(FATAL_ERROR "CYSOKL_CYNGINE_TIER is for a standalone CySokl build only")
+    endif()
+    if(NOT CYSOKL_BUILD_TIER STREQUAL "")
+        message(FATAL_ERROR "Set CYSOKL_CYNGINE_TIER or CYSOKL_BUILD_TIER, not both")
+    endif()
+    set(CYSOKL_CYNGINE_STRICT ON)
+    # The tier alone decides optimisation and NDEBUG, whatever CMAKE_BUILD_TYPE says.
+    foreach(_cfg IN ITEMS DEBUG RELEASE RELWITHDEBINFO MINSIZEREL)
+        set(CMAKE_CXX_FLAGS_${_cfg} "")
+        set(CMAKE_EXE_LINKER_FLAGS_${_cfg} "")
+        set(CMAKE_SHARED_LINKER_FLAGS_${_cfg} "")
+    endforeach()
+endif()
+if(CYSOKL_CYNGINE_STRICT AND NOT CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
+    message(FATAL_ERROR "CYSOKL_CYNGINE_STRICT needs Clang (clang-cl on Windows), as Cyngine does (found ${CMAKE_CXX_COMPILER_ID})")
+endif()
+
+# CY_ANON_VAR (platform/Macros.h) uses __COUNTER__, which Clang 23 reports under -Wpedantic as a
+# C2y extension. __LINE__ is no substitute: two uses on one line (inside a macro) would collide.
+set(CYSOKL_COUNTER_WARNING_OFF "")
+if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+    include(CheckCXXCompilerFlag)
+    # Test the positive form: compilers accept any unknown -Wno-... silently.
+    check_cxx_compiler_flag(-Wc2y-extensions CYSOKL_HAS_WC2Y_EXTENSIONS)
+    if(CYSOKL_HAS_WC2Y_EXTENSIONS)
+        set(CYSOKL_COUNTER_WARNING_OFF -Wno-c2y-extensions)
+    endif()
+endif()
+
 # ---------------------------------------------------------------------------
 # Guard rails: CySokl is always compiled for the architecture baseline, with strict IEEE floats.
 # Runtime dispatch (platform/Cpu.h) selects wider SIMD paths, never the build flags.
@@ -122,8 +161,17 @@ function(cysokl_apply_compiler_flags target)
     )
     if(MSVC)
         target_compile_options(${target} PRIVATE
-            /W4 /permissive- /Zc:__cplusplus /Zc:inline /utf-8 /fp:precise
+            /W4 /permissive- /Zc:__cplusplus /Zc:inline /utf-8
             /wd4324) # C4324: "structure padded due to alignas" is the intended effect
+        if(CYSOKL_CYNGINE_STRICT)
+            # Clang 23 rejects /fp:precise next to -ffp-contract=off (-Woverriding-option).
+            target_compile_options(${target} PRIVATE /WX /Zi /clang:-ffp-contract=off /clang:-fno-fast-math)
+            target_compile_definitions(${target} PRIVATE _ITERATOR_DEBUG_LEVEL=0)
+            set_target_properties(${target} PROPERTIES MSVC_RUNTIME_LIBRARY MultiThreadedDLL)
+            target_link_options(${target} PRIVATE /DEBUG)
+        else()
+            target_compile_options(${target} PRIVATE /fp:precise)
+        endif()
         if(ARG_NO_EXCEPTIONS)
             target_compile_options(${target} PRIVATE /EHs-c-)
             target_compile_definitions(${target} PRIVATE _HAS_EXCEPTIONS=0)
@@ -147,6 +195,46 @@ function(cysokl_apply_compiler_flags target)
         if(CYSOKL_WARNINGS_AS_ERRORS)
             target_compile_options(${target} PRIVATE -Werror)
         endif()
+        if(CYSOKL_CYNGINE_STRICT)
+            target_compile_options(${target} PRIVATE -Werror -g -fno-omit-frame-pointer -ffp-contract=off)
+            target_link_options(${target} PRIVATE -fuse-ld=lld)
+            # Cyngine links libstdc++ into the executable. Not when another C++ shared library
+            # (CySokl itself, the trace runtime) shares the process: one copy of libstdc++ only.
+            get_target_property(_type ${target} TYPE)
+            if(_type STREQUAL "EXECUTABLE" AND NOT CYSOKL_BUILD_SHARED AND NOT CYSOKL_TRACE
+               AND NOT CYSOKL_SANITIZE_ADDRESS AND NOT CYSOKL_SANITIZE_THREAD)
+                target_link_options(${target} PRIVATE -static-libstdc++ -static-libgcc)
+            endif()
+        endif()
+    endif()
+    if(CYSOKL_COUNTER_WARNING_OFF)
+        target_compile_options(${target} PRIVATE ${CYSOKL_COUNTER_WARNING_OFF})
+    endif()
+    cysokl_apply_cyngine_tier(${target})
+endfunction()
+
+# cysokl_apply_cyngine_tier(<target>): optimisation and definitions of a Cyngine build tier.
+function(cysokl_apply_cyngine_tier target)
+    if(CYSOKL_CYNGINE_TIER STREQUAL "")
+        return()
+    endif()
+    string(TOUPPER "${CYSOKL_CYNGINE_TIER}" _tier)
+    target_compile_definitions(${target} PRIVATE CYNGINE_BUILD_${_tier}=1)
+    if(CYSOKL_CYNGINE_TIER MATCHES "^(Debug|Development)$")
+        target_compile_definitions(${target} PRIVATE CYNGINE_ASSERTS=1)
+    else()
+        target_compile_definitions(${target} PRIVATE CYNGINE_ASSERTS=0 NDEBUG)
+    endif()
+    if(CYSOKL_CYNGINE_TIER STREQUAL "Debug")
+        target_compile_options(${target} PRIVATE $<IF:$<BOOL:${MSVC}>,/Od,-O0>)
+    elseif(CYSOKL_CYNGINE_TIER STREQUAL "Shipping")
+        # ThinLTO: the archiver must be llvm-lib / llvm-ar (the Cyngine toolchain file sets them).
+        target_compile_options(${target} PRIVATE $<IF:$<BOOL:${MSVC}>,/clang:-O3,-O3> -flto=thin)
+        if(NOT MSVC)
+            target_link_options(${target} PRIVATE -flto=thin)
+        endif()
+    else()
+        target_compile_options(${target} PRIVATE $<IF:$<BOOL:${MSVC}>,/O2,-O2>)
     endif()
 endfunction()
 
@@ -160,12 +248,16 @@ set(CYSOKL_SOURCES
     src/memory/AlignedAlloc.cpp
     src/memory/Allocator.cpp
     src/thread/SpinLock.cpp
+    src/thread/Thread.cpp
     src/diag/Assert.cpp
     src/types/Version.cpp
     src/types/Status.cpp
     src/types/Uuid.cpp
     src/hash/Hash.cpp
     src/hash/Name.cpp
+    src/text/Parse.cpp
+    src/io/Path.cpp
+    src/io/FileSystem.cpp
 )
 
 if(CYSOKL_BUILD_SHARED)
@@ -239,6 +331,10 @@ if(CYSOKL_BUILD_TESTS)
     cysokl_add_test(cysokl_types_and_diag_regression tests/TypesAndDiagRegression.cpp)
     cysokl_add_test(cysokl_containers_regression tests/ContainersRegression.cpp)
     cysokl_add_test(cysokl_foundation_regression tests/FoundationRegression.cpp)
+    cysokl_add_test(cysokl_string_regression tests/StringRegression.cpp)
+    cysokl_add_test(cysokl_parse_regression tests/ParseRegression.cpp)
+    cysokl_add_test(cysokl_filesystem_regression tests/FileSystemRegression.cpp)
+    cysokl_add_test(cysokl_thread_regression tests/ThreadRegression.cpp)
 
     # The public API must work in exception-free builds.
     cysokl_add_test(cysokl_no_exceptions_smoke tests/NoExceptionsSmoke.cpp NO_EXCEPTIONS)
@@ -248,7 +344,11 @@ if(CYSOKL_BUILD_TESTS)
     cysokl_apply_compiler_flags(cysokl_trace_disabled NO_EXCEPTIONS)
     target_include_directories(cysokl_trace_disabled PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
     target_compile_definitions(cysokl_trace_disabled PRIVATE CYSOKL_TRACE_ENABLED=0)
-    add_test(NAME cysokl_trace_disabled COMMAND cysokl_trace_disabled)
+    if(CYSOKL_TSAN_LAUNCHER)
+        add_test(NAME cysokl_trace_disabled COMMAND ${CYSOKL_TSAN_LAUNCHER} $<TARGET_FILE:cysokl_trace_disabled>)
+    else()
+        add_test(NAME cysokl_trace_disabled COMMAND cysokl_trace_disabled)
+    endif()
 
     if(CYSOKL_BUILD_SHARED)
         # Two modules (an executable and a plugin shared library) must share one CySokl state.

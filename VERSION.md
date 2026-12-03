@@ -28,13 +28,48 @@ The documented limitations below are not a list of confirmed bug tickets.
 - Name IDs and pointer-derived hashes are process-local. Persist names as text.
 - Static copies in separate DLLs do not share global state; use one shared CySokl.
 - Name case folding is ASCII-only; interned memory is append-only.
-- Version 0.2 changes container template signatures and the shared SOVERSION to 0.2.
-- Windows x64 and Linux x64 have recorded 0.2.0 validation. Android hardware runs
-  describe 0.1.0; the 0.2.0 additions have not been re-run on Android.
-- Windows ARM64 has syntax checks only. macOS execution and Linux Clang execution
-  are not covered by the recorded validation.
+- Version 0.2 changes container template signatures and the shared SOVERSION to 0.2;
+  version 0.3 adds exported symbols and moves the shared SOVERSION to 0.3.
+- Windows x64 and Linux x64 have recorded 0.3.0 validation (MSVC, clang-cl, GCC, Clang 18 and
+  the Cyngine Clang 23.1.7 toolchain in four tiers). Android hardware runs describe 0.1.0; the
+  0.2.0 and 0.3.0 additions have not been re-run on Android.
+- Windows ARM64 has syntax checks only. macOS execution is not covered by the recorded
+  validation.
 - Containers require external synchronization except for the explicit SPSC queue contract.
 - Allocation failure and contract panics are fatal, including in exception-free builds.
+
+## 0.3.0 — 2026-12-04
+
+Additions requested by Cyngine, which had written them in its copy of CySokl 0.2.0 (`ec939d4`);
+their public interface is unchanged, so the engine's code compiles against this release as is.
+The minor version changes because exported symbols are added; the shared library is now
+SOVERSION 0.3. `find_package(CySokl 0.2 ...)` still resolves to this release (`SameMajorVersion`),
+but code that needs the types below must request 0.3.
+
+- **Text** — `String` / `BasicString<A>` (`text/String.h`): growable, 15 bytes inline, allocator
+  policy of the containers. `parseInteger`, `parseUnsigned`, `parseNumber`, `parseBool` and the
+  ASCII helpers `trim`, `equalsIgnoreCase`, `findIgnoreCase`... (`text/Parse.h`).
+- **Files** — `Path` (`io/Path.h`) and `cysokl::fs` (`io/FileSystem.h`): queries, directories,
+  whole-file reads and writes, `writeFileAtomic`, `File`.
+- **Threads and time** — `Mutex`, `ConditionVariable` (`thread/Mutex.h`), `Thread`, `thisThread`
+  (`thread/Thread.h`), `monotonicNanoseconds`, `systemNanoseconds` (`time/Clock.h`).
+- `CySokl.h` includes the seven new headers. Four new test suites (42 cases): `StringRegression`,
+  `ParseRegression`, `FileSystemRegression`, `ThreadRegression`.
+- `CYSOKL_TRACE_ENABLED` follows `CYINSIGHTLIB_ENABLED` and `CYSOKL_BUILD_SHIPPING` follows
+  `CYNGINE_BUILD_SHIPPING` when they are not defined; neither changes anything when those macros
+  are absent. Cyngine can now copy CySokl without editing it.
+- Clang 23 reports `__COUNTER__` (used by `CY_ANON_VAR`) under `-Wpedantic`: the CMake build adds
+  `-Wno-c2y-extensions` when the compiler knows it.
+- `Assert_InjectableHandler` passes in Shipping, where `CY_ENSURE` reports nothing.
+- `Uuid.cpp` compiles in a unity build: all sources can be grouped into one translation unit.
+- `String::assign` with a view into the string itself copies at most what follows the offset.
+  GCC 13 at `-O3` reported an overflow of the inline buffer there (the new code had only been
+  compiled with Clang).
+- Tests: `cysokl_trace_disabled` runs through the TSan launcher like the other tests, and the
+  Windows ARM64 syntax check skips `TraceIntegration.cpp`, which needs the CyInsightLib SDK.
+- `CYSOKL_CYNGINE_STRICT` / `CYSOKL_CYNGINE_TIER` reproduce the engine's compiler options and its
+  four tiers; `scripts/validate_cyngine.py` runs them with the engine's Clang 23.1.7 toolchain;
+  [docs/BuildManifest.md](docs/BuildManifest.md) lists what a foreign build system must know.
 
 ## 0.2.0 — 2026-11-29
 

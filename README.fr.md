@@ -11,7 +11,7 @@
     </td>
     <td width="300" align="right" valign="top">
       <p><sub>Licence de la bibliothèque</sub><br><a href="LICENSE"><strong>MIT</strong></a></p>
-      <p><sub>Version</sub><br><a href="VERSION.fr.md"><strong>0.2.0</strong></a><br><sub>Distribution des sources</sub></p>
+      <p><sub>Version</sub><br><a href="VERSION.fr.md"><strong>0.3.0</strong></a><br><sub>Distribution des sources</sub></p>
     </td>
   </tr>
 </table>
@@ -23,8 +23,8 @@ types portables, détection CPU/SIMD, conteneurs, identifiants, allocateurs et d
 aux jeux, plugins et outils. Elle a **zéro dépendance C++ tierce obligatoire**, se compile en
 statique par défaut et propose une liaison partagée pour l'état commun du processus.
 
-> **0.2.0** ajoute les politiques d'allocation, conteneurs de hachage, slot maps denses
-> et utilitaires fondamentaux. Recompiler les consommateurs lors d'un changement
+> **0.3.0** ajoute les chaînes dynamiques, la lecture de texte, les chemins et fichiers,
+> les fils, mutex et horloges. Recompiler les consommateurs lors d'un changement
 > de version mineure 0.x. Consulter les [notes de version et limites de compatibilité](VERSION.fr.md).
 
 ## Utiliser CySokl
@@ -39,7 +39,9 @@ cible exportée `CySokl::CySokl` depuis CySkalyr, Cyngine Core ou un projet auto
 | Hachage | XXH64 et FNV-1a, hachage par flux et constexpr, `Hasher`, `Name` interné de quatre octets |
 | Conteneurs | `Vector`, `SmallVector`, `FixedVector`, `HashMap`, `HashSet`, `SlotMap`, tampons circulaires, bitsets, `Span` |
 | Mémoire | Interface et politiques d'allocation, stockage aligné, hooks, comptage de références intrusif, gardes de portée |
-| Utilitaires | Chaînes fixes, conversion UTF, arithmétique vérifiée, PRNG déterministes, `SpinLock`, handler d'assertion |
+| Texte | Chaînes fixes et dynamiques, conversion UTF, lecture de nombres et de booléens, aides ASCII |
+| Système | Chemins, fichiers et dossiers, remplacement atomique de fichier, `Mutex`, `ConditionVariable`, `Thread`, horloges |
+| Utilitaires | Arithmétique vérifiée, PRNG déterministes, `SpinLock`, handler d'assertion |
 
 ```cpp
 #include <cysokl/CySokl.h>
@@ -66,7 +68,7 @@ décrit ce contrat.
 Compiler les sources avec CMake 3.24+, un compilateur C++20 et un outil tel que Ninja.
 Python 3 est facultatif pour les scripts d'aide. Windows nécessite les outils C++
 Visual Studio ; Linux utilise GCC ou Clang. Des préréglages existent aussi pour
-AppleClang et le NDK Android. La validation 0.2.0 consignée couvre Windows x64 et
+AppleClang et le NDK Android. La validation 0.3.0 consignée couvre Windows x64 et
 Linux x64 ; les exécutions Android concernent la 0.1.0, tandis que l'exécution
 macOS et Windows ARM64 reste non validée.
 
@@ -83,7 +85,7 @@ Windows. La compilation C++ par défaut ne télécharge rien.
 Depuis le projet consommateur :
 
 ```cmake
-find_package(CySokl 0.2 CONFIG REQUIRED)
+find_package(CySokl 0.3 CONFIG REQUIRED)
 target_link_libraries(MyTarget PRIVATE CySokl::CySokl)
 ```
 
