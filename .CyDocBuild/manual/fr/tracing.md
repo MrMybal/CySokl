@@ -5,7 +5,7 @@ description: Regrouper les événements de l'application, de la bibliothèque et
 section: Guides
 parent: diagnostics
 order: 75
-sourceRevision: 1
+sourceRevision: 3
 ---
 
 ## Activer l'instrumentation {#build}
@@ -38,10 +38,10 @@ utiliser OFF pour des mesures sans instrumentation.
 ## Résoudre un seul runtime {#dependency}
 
 CySokl réutilise d'abord la cible `CyInsightLib::CyInsightLib` fournie par le parent,
-puis recherche un paquet installé `CyInsightLib 0.1.0`. À défaut, si
-`CYSOKL_TRACE_FETCH=ON`, elle récupère le dépôt privé GitHub au commit
-`fc67532b4e4d4a848820e537b594ccb003ef3895`. Utiliser le gestionnaire d'identifiants
-Git habituel ; ne jamais placer un jeton dans un fichier CMake ou une URL.
+puis recherche un paquet installé `CyInsightLib 0.1.1`. À défaut, si
+`CYSOKL_TRACE_FETCH=ON`, elle récupère le dépôt public GitHub au tag `v0.1.1`
+(commit `bc844721f2c1be0d037cc506be4f7d0d921329a4`), la version utilisée par toutes les
+bibliothèques de l'application. Ne jamais placer un jeton dans un fichier CMake ou une URL.
 
 Le runtime doit être partagé et son instrumentation active. Une seule DLL/so doit
 servir l'exécutable et tous les plugins. Les options du SDK sont limitées à leur

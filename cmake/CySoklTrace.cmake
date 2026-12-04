@@ -4,7 +4,7 @@ if(NOT CYSOKL_TRACE)
 endif()
 
 if(NOT TARGET CyInsightLib::CyInsightLib)
-    find_package(CyInsightLib 0.1.0 CONFIG QUIET)
+    find_package(CyInsightLib 0.1.1 CONFIG QUIET)
 endif()
 if(NOT TARGET CyInsightLib::CyInsightLib)
     if(NOT CYSOKL_TRACE_FETCH)
@@ -13,7 +13,7 @@ if(NOT TARGET CyInsightLib::CyInsightLib)
     include(FetchContent)
     FetchContent_Declare(CyInsightLib
         GIT_REPOSITORY https://github.com/MrMybal/CyInsightLib.git
-        GIT_TAG fc67532b4e4d4a848820e537b594ccb003ef3895
+        GIT_TAG v0.1.1
         GIT_SUBMODULES "")
     # Function scope keeps the dependency's choices out of the parent application's options.
     function(cysokl_provide_trace_runtime)

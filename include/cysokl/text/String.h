@@ -205,25 +205,24 @@ public:
         if (count == 0) {
             return;
         }
+        char* base = data();
         if (count > capacity_ - size_) {
             // The source may be this string: growing moves the buffer under it.
             const bool aliased = pointsInside(source);
-            const usize offset = aliased ? static_cast<usize>(source - data()) : 0;
-            grow(checkedSum(size_, count));
+            const usize offset = aliased ? static_cast<usize>(source - base) : 0;
+            base = grow(checkedSum(size_, count));
             if (aliased) {
-                source = data() + offset;
+                source = base + offset;
             }
         }
-        std::memmove(data() + size_, source, count);
-        setSize(size_ + count);
+        std::memmove(base + size_, source, count);
+        terminate(base, size_ + count);
     }
 
     void append(char c) {
-        if (size_ == capacity_) {
-            grow(checkedSum(size_, 1));
-        }
-        data()[size_] = c;
-        setSize(size_ + 1u);
+        char* const base = size_ == capacity_ ? grow(checkedSum(size_, 1)) : data();
+        base[size_] = c;
+        terminate(base, size_ + 1u);
     }
 
     /// Appends `count` copies of `fill`.
@@ -248,20 +247,21 @@ public:
         std::va_list again;
         va_copy(again, args);
         const usize room = capacity_ - size_;
+        char* base = data();
         // vsnprintf writes at most room + 1 bytes and returns the length the whole output needs.
-        const int needed = std::vsnprintf(data() + size_, room + 1, fmt, args);
+        const int needed = std::vsnprintf(base + size_, room + 1, fmt, args);
         if (needed < 0) {
-            data()[size_] = '\0';
+            base[size_] = '\0';
             va_end(again);
             return false;
         }
         const auto wanted = static_cast<usize>(needed);
         if (wanted > room) {
-            grow(checkedSum(size_, wanted));
-            std::vsnprintf(data() + size_, wanted + 1, fmt, again);
+            base = grow(checkedSum(size_, wanted));
+            std::vsnprintf(base + size_, wanted + 1, fmt, again);
         }
         va_end(again);
-        setSize(size_ + wanted);
+        terminate(base, size_ + wanted);
         return true;
     }
 
@@ -290,13 +290,10 @@ public:
             return;
         }
         const usize count = text.size();
-        if (count > capacity_ - size_) {
-            grow(checkedSum(size_, count));
-        }
-        char* base = data();
+        char* const base = count > capacity_ - size_ ? grow(checkedSum(size_, count)) : data();
         std::memmove(base + position + count, base + position, size_ - position);
         std::memcpy(base + position, text.data(), count);
-        setSize(size_ + count);
+        terminate(base, size_ + count);
     }
 
     /// Removes `count` bytes from `position` (fewer when the text ends first).
@@ -313,10 +310,10 @@ public:
     /// Sets the length to `count`: cuts, or pads with `fill`.
     void resize(usize count, char fill = '\0') {
         if (count > size_) {
-            if (count > capacity_) {
-                grow(count);
-            }
-            std::memset(data() + size_, fill, count - size_);
+            char* const base = count > capacity_ ? grow(count) : data();
+            std::memset(base + size_, fill, count - size_);
+            terminate(base, count);
+            return;
         }
         setSize(count);
     }
@@ -385,9 +382,14 @@ private:
         capacity_ = kInlineCapacity;
     }
 
-    void setSize(usize count) noexcept {
+    void setSize(usize count) noexcept { terminate(data(), count); }
+
+    /// Sets the length and writes the terminator into `base`, the current buffer. Paths that grow
+    /// pass the block grow() returned: GCC then never assumes the text is still inside the object
+    /// (it otherwise reports writes past the inline storage at -O3).
+    void terminate(char* base, usize count) noexcept {
         size_ = count;
-        data()[count] = '\0';
+        base[count] = '\0';
     }
 
     /// True when `pointer` addresses a byte of this string's text.
@@ -404,14 +406,16 @@ private:
         return a + b;
     }
 
-    /// Grows to hold at least `minimum` bytes; doubling keeps repeated appends linear.
-    void grow(usize minimum) {
+    /// Grows to hold at least `minimum` bytes and returns the new buffer; doubling keeps repeated
+    /// appends linear.
+    char* grow(usize minimum) {
         const usize doubled = capacity_ > (static_cast<usize>(-1) - 1) / 2 ? minimum : capacity_ * 2;
-        reallocate(doubled > minimum ? doubled : minimum);
+        return reallocate(doubled > minimum ? doubled : minimum);
     }
 
-    /// Moves the text to a heap block of exactly `newCapacity` bytes (plus the terminator).
-    void reallocate(usize newCapacity) {
+    /// Moves the text to a heap block of exactly `newCapacity` bytes (plus the terminator) and
+    /// returns it.
+    char* reallocate(usize newCapacity) {
         auto* fresh = static_cast<char*>(alloc_.allocate(newCapacity + 1, alignof(char)));
         if (fresh == nullptr) {
             detail::stringOutOfMemory(newCapacity + 1);
@@ -420,6 +424,7 @@ private:
         release();
         storage_.heap = fresh;
         capacity_ = newCapacity;
+        return fresh;
     }
 
     void release() noexcept {

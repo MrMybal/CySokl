@@ -59,7 +59,7 @@ None.
 
 ## Dependencies
 
-None. Optional: CyInsightLib 0.1.0 (revision `fc67532b4e4d4a848820e537b594ccb003ef3895`), only
+None. Optional: CyInsightLib 0.1.1 (tag `v0.1.1`, commit `bc844721f2c1be0d037cc506be4f7d0d921329a4`), only
 when `CYSOKL_TRACE_ENABLED` is 1, as one shared runtime for the whole process.
 
 ## Compiler warnings

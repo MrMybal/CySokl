@@ -6,6 +6,8 @@
 python scripts/validate.py                    # policies + host matrix + install/consumer + quick bench
 python scripts/validate.py --wsl --android    # Windows host: also Linux (WSL) and Android NDK
 python scripts/validate.py --quick            # policies + one Release config + install
+python scripts/build.py --trace --cyinsight-source <CyInsightLib>             # trace on, host
+python scripts/build_android.py --trace --cyinsight-source <CyInsightLib> --run-tests  # trace on, device
 ctest --preset <preset>                       # a single configuration
 ```
 
@@ -35,6 +37,25 @@ under `/W4 /WX` or `-Wall -Wextra -Wpedantic -Wconversion -Wshadow -Werror`, bui
 
 The non-trivial element type used by the container tests owns heap memory, so ASan reports any
 double destruction, leak or use-after-destroy; global constructor/destructor counters must balance.
+
+## 0.3.1 — 2026-12-04
+
+CyInsightLib pinned to tag `v0.1.1` (commit `bc84472`) and the `String` growth paths rewritten, on
+the same machine. The trace rows fetch CyInsightLib from GitHub (`CYSOKL_TRACE_FETCH`, no
+`--cyinsight-source`), except the Cyngine tiers, which use a checkout of the same commit:
+
+| Scope | Result |
+|---|---|
+| `python scripts/validate.py --wsl --android` (Windows, WSL GCC 13 / Clang 18 with ASan, UBSan, TSan, shared, install + consumers, ARM64 syntax check, Quest 3) | every step passes; six prefixes installed as 0.3.1 |
+| Android in that run (trace off, Quest 3, Android 14) | 15/15 executables, 139/139 test cases; shared 16/16, 143/143 |
+| `python scripts/validate_cyngine.py --wsl`, four tiers, Windows and Linux | 12/12 in each of the 8 builds |
+| same with `--cyinsight-source` (trace on except Shipping) | 13/13 in the 6 traced builds, 12/12 in Shipping |
+| `python scripts/build.py --trace` on Windows (MSVC) | 17/17; shared 18/18 |
+| same in WSL with GCC 13 and Clang 18 | 17/17; shared 18/18 (GCC 13 reported the `resize` false positive before the fix) |
+| `python scripts/build_android.py --trace --run-tests` on the Quest 3 | 16/16 executables, capture written on the device; shared 17/17 |
+| installed packages: CyInsightLib 0.1.1 shared, traced shared CySokl with `CYSOKL_TRACE_FETCH=OFF`, `tests/consumer` (Windows) | `find_dependency(CyInsightLib 0.1.1)` resolves, the consumer builds under `/W4 /WX` and runs |
+
+Not re-run: measurements.
 
 ## Cyngine additions — 2026-12-04
 

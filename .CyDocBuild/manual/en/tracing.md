@@ -5,7 +5,7 @@ description: Collect application, library and plugin events in one session.
 section: Guides
 parent: diagnostics
 order: 75
-revision: 1
+revision: 3
 ---
 
 ## Enable instrumentation {#build}
@@ -36,10 +36,10 @@ uninstrumented performance measurements.
 ## Resolve one runtime {#dependency}
 
 CySokl first reuses a parent-provided `CyInsightLib::CyInsightLib` target, then looks
-for an installed `CyInsightLib 0.1.0` package. Otherwise, when
-`CYSOKL_TRACE_FETCH=ON`, it retrieves the private GitHub repository at commit
-`fc67532b4e4d4a848820e537b594ccb003ef3895`. Use your normal Git credential manager;
-never put a token in a CMake file or URL.
+for an installed `CyInsightLib 0.1.1` package. Otherwise, when
+`CYSOKL_TRACE_FETCH=ON`, it retrieves the public GitHub repository at tag `v0.1.1`
+(commit `bc844721f2c1be0d037cc506be4f7d0d921329a4`), the version every library of the
+application uses. Never put a token in a CMake file or URL.
 
 The runtime must be shared, with instrumentation enabled. A single DLL/so must
 serve the executable and all plugins. SDK build options are scoped so they do not

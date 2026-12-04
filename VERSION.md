@@ -30,13 +30,27 @@ The documented limitations below are not a list of confirmed bug tickets.
 - Name case folding is ASCII-only; interned memory is append-only.
 - Version 0.2 changes container template signatures and the shared SOVERSION to 0.2;
   version 0.3 adds exported symbols and moves the shared SOVERSION to 0.3.
-- Windows x64 and Linux x64 have recorded 0.3.0 validation (MSVC, clang-cl, GCC, Clang 18 and
-  the Cyngine Clang 23.1.7 toolchain in four tiers). Android arm64 0.3.0 runs on a
+- Windows x64 and Linux x64 have recorded 0.3.1 validation (MSVC, clang-cl, GCC, Clang 18 and
+  the Cyngine Clang 23.1.7 toolchain in four tiers). Android arm64 0.3.1 runs on a
   Meta Quest 3 (NDK r27c, static and shared): every suite passes.
 - Windows ARM64 has syntax checks only. macOS execution is not covered by the recorded
   validation.
 - Containers require external synchronization except for the explicit SPSC queue contract.
 - Allocation failure and contract panics are fatal, including in exception-free builds.
+
+## 0.3.1 — 2026-12-04
+
+Patch release: no interface change, same SOVERSION 0.3.
+
+- Optional tracing pins CyInsightLib 0.1.1 (tag `v0.1.1`, commit `bc84472`: script functions,
+  explicit scopes and coroutine tracks), now a public repository, and requires 0.1.1 from an
+  installed package. CySokl's instrumentation uses it as is. Default builds still have no
+  dependency.
+- `String` growth paths (`append`, `appendFormat`, `insert`, `resize`) write into the buffer
+  `grow()` returns. With tracing on, GCC 13 at `-O3` reported a write past the inline storage in
+  `resize` (a false positive: the text had moved to the heap); the code now shows it.
+- `scripts/build_android.py --trace [--cyinsight-source <dir>]` builds and runs the instrumented
+  tests on a device, in its own build directory, without touching the standard prefixes.
 
 ## 0.3.0 — 2026-12-04
 

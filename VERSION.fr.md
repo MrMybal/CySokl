@@ -33,13 +33,29 @@ Les limites ci-dessous ne constituent pas une liste de tickets de bugs confirmé
 - La conversion de casse Name est limitée à l'ASCII ; la mémoire internée ne fait que croître.
 - La version 0.2 change les signatures des templates de conteneurs et le SOVERSION partagé en 0.2 ;
   la version 0.3 ajoute des symboles exportés et passe le SOVERSION partagé en 0.3.
-- Windows x64 et Linux x64 ont une validation 0.3.0 consignée (MSVC, clang-cl, GCC, Clang 18 et
-  la chaîne Clang 23.1.7 de Cyngine dans ses quatre paliers). La 0.3.0 Android arm64 tourne sur
+- Windows x64 et Linux x64 ont une validation 0.3.1 consignée (MSVC, clang-cl, GCC, Clang 18 et
+  la chaîne Clang 23.1.7 de Cyngine dans ses quatre paliers). La 0.3.1 Android arm64 tourne sur
   un Meta Quest 3 (NDK r27c, statique et partagée) : toutes les suites passent.
 - Windows ARM64 a seulement des contrôles syntaxiques. L'exécution macOS n'est pas couverte par
   la validation consignée.
 - Les conteneurs nécessitent une synchronisation externe, sauf le contrat explicite de la file SPSC.
 - Un échec d'allocation ou un panic de contrat est fatal, même sans exceptions.
+
+## 0.3.1 — 2026-12-04
+
+Version de correctif : aucune modification de l'interface, même SOVERSION 0.3.
+
+- Le traçage optionnel fige CyInsightLib 0.1.1 (tag `v0.1.1`, commit `bc84472` : fonctions de
+  script, portées explicites et pistes de coroutines), désormais dans un dépôt public, et exige la
+  0.1.1 d'un paquet installé. L'instrumentation de CySokl l'utilise telle quelle. La compilation
+  par défaut reste sans dépendance.
+- Les chemins d'agrandissement de `String` (`append`, `appendFormat`, `insert`, `resize`)
+  écrivent dans le tampon renvoyé par `grow()`. Avec le traçage actif, GCC 13 en `-O3` signalait
+  une écriture au-delà du stockage interne dans `resize` (faux positif : le texte était passé sur
+  le tas) ; le code le rend désormais visible.
+- `scripts/build_android.py --trace [--cyinsight-source <dossier>]` construit et exécute les tests
+  instrumentés sur un appareil, dans son propre dossier de construction, sans toucher aux préfixes
+  standard.
 
 ## 0.3.0 — 2026-12-04
 

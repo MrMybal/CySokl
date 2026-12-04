@@ -134,7 +134,7 @@ def main() -> int:
     parser.add_argument("--tsan", action="store_true", help="ThreadSanitizer (Linux/macOS)")
     parser.add_argument("--no-werror", action="store_true")
     parser.add_argument("--shared", action="store_true", help="build CySokl as a shared library")
-    parser.add_argument("--trace", action="store_true", help="enable optional CyInsightLib tracing (may fetch its private GitHub repository)")
+    parser.add_argument("--trace", action="store_true", help="enable optional CyInsightLib tracing (may fetch CyInsightLib v0.1.1 from GitHub)")
     parser.add_argument("--cyinsight-source", default=None, help="use a local CyInsightLib source checkout with --trace")
     parser.add_argument("--install-prefix", default=None)
     args = parser.parse_args()

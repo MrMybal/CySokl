@@ -1,6 +1,6 @@
 # Consumer handoff — CySkalyr & Cyngine Core
 
-Contract offered by **CySokl 0.3.0** to the layers built on top of it. Everything listed here is
+Contract offered by **CySokl 0.3.1** to the layers built on top of it. Everything listed here is
 implemented, tested (see [Validation.md](Validation.md)) and installed by
 `cmake --install <build> --prefix <prefix>`.
 

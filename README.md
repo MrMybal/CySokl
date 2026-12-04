@@ -11,7 +11,7 @@
     </td>
     <td width="300" align="right" valign="top">
       <p><sub>Library license</sub><br><a href="LICENSE"><strong>MIT</strong></a></p>
-      <p><sub>Version</sub><br><a href="VERSION.md"><strong>0.3.0</strong></a><br><sub>Source distribution</sub></p>
+      <p><sub>Version</sub><br><a href="VERSION.md"><strong>0.3.1</strong></a><br><sub>Source distribution</sub></p>
     </td>
   </tr>
 </table>
@@ -67,7 +67,7 @@ DLL/plugin boundaries. The [integration guide](docs/ConsumerHandoff.md) explains
 Build from source with CMake 3.24+, a C++20 compiler and a build tool such as Ninja.
 Python 3 is optional for the helper scripts. Windows needs Visual Studio C++ tools;
 Linux uses GCC or Clang. Presets also exist for AppleClang and Android NDK.
-The recorded 0.3.0 validation covers Windows x64, Linux x64 and Android arm64 (executed on a
+The recorded 0.3.1 validation covers Windows x64, Linux x64 and Android arm64 (executed on a
 Meta Quest 3); macOS and Windows ARM64 execution remain unvalidated.
 
 ```sh
@@ -106,7 +106,7 @@ build/trace/cysokl_example_CyInsightCapture.exe
 
 The example writes `cysokl.cytrace`. `CYSOKL_TRACE=OFF` is the default and needs no SDK.
 ON reuses the parent application's shared runtime or an installed package, otherwise
-fetching the pinned private GitHub revision. Use `--cyinsight-source` for local sources
+fetching the pinned public GitHub tag `v0.1.1`. Use `--cyinsight-source` for local sources
 or `CYSOKL_TRACE_FETCH=OFF` with an installed package. On Linux, select `g++` and omit
 `.exe`. The [guide](Documentation/Documentation.html#/en/tracing) covers DLL deployment,
 logs, allocation request sizes, buffer growth and thread/session lifetimes.
@@ -157,7 +157,7 @@ The documentation has separate generation tools and reader notices:
 
 | Library · source | License · terms | Use / scope |
 | --- | --- | --- |
-| [CyInsightLib 0.1.0](https://github.com/MrMybal/CyInsightLib) | [MIT](Documentation/DocData/licenses/CyInsightLib.txt) | Optional shared profiling runtime, enabled only by `CYSOKL_TRACE` |
+| [CyInsightLib 0.1.1](https://github.com/MrMybal/CyInsightLib) | [MIT](Documentation/DocData/licenses/CyInsightLib.txt) | Optional shared profiling runtime, enabled only by `CYSOKL_TRACE` |
 | [CyDoc 0.2.0](https://github.com/MrMybal/CyDoc/tree/v0.2.0) | [MIT](Documentation/DocData/licenses/CyDoc.txt) | HTML manual reader and generation; independent of the C++ runtime |
 | [marked](https://github.com/markedjs/marked) | [MIT](Documentation/DocData/licenses/marked.txt) | Build-time Markdown compilation |
 | [PrismJS](https://github.com/PrismJS/prism) | [MIT](Documentation/DocData/licenses/PrismJS.txt) | Build-time code highlighting |
