@@ -31,8 +31,8 @@ The documented limitations below are not a list of confirmed bug tickets.
 - Version 0.2 changes container template signatures and the shared SOVERSION to 0.2;
   version 0.3 adds exported symbols and moves the shared SOVERSION to 0.3.
 - Windows x64 and Linux x64 have recorded 0.3.0 validation (MSVC, clang-cl, GCC, Clang 18 and
-  the Cyngine Clang 23.1.7 toolchain in four tiers). Android hardware runs describe 0.1.0; the
-  0.2.0 and 0.3.0 additions have not been re-run on Android.
+  the Cyngine Clang 23.1.7 toolchain in four tiers). Android arm64 0.3.0 runs on a
+  Meta Quest 3 (NDK r27c, static and shared): every suite passes.
 - Windows ARM64 has syntax checks only. macOS execution is not covered by the recorded
   validation.
 - Containers require external synchronization except for the explicit SPSC queue contract.

@@ -67,8 +67,8 @@ DLL/plugin boundaries. The [integration guide](docs/ConsumerHandoff.md) explains
 Build from source with CMake 3.24+, a C++20 compiler and a build tool such as Ninja.
 Python 3 is optional for the helper scripts. Windows needs Visual Studio C++ tools;
 Linux uses GCC or Clang. Presets also exist for AppleClang and Android NDK.
-The recorded 0.3.0 validation covers Windows x64 and Linux x64; Android execution
-results cover 0.1.0, while macOS and Windows ARM64 execution remain unvalidated.
+The recorded 0.3.0 validation covers Windows x64, Linux x64 and Android arm64 (executed on a
+Meta Quest 3); macOS and Windows ARM64 execution remain unvalidated.
 
 ```sh
 git clone https://github.com/MrMybal/CySokl.git

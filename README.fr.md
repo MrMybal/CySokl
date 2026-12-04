@@ -68,9 +68,9 @@ décrit ce contrat.
 Compiler les sources avec CMake 3.24+, un compilateur C++20 et un outil tel que Ninja.
 Python 3 est facultatif pour les scripts d'aide. Windows nécessite les outils C++
 Visual Studio ; Linux utilise GCC ou Clang. Des préréglages existent aussi pour
-AppleClang et le NDK Android. La validation 0.3.0 consignée couvre Windows x64 et
-Linux x64 ; les exécutions Android concernent la 0.1.0, tandis que l'exécution
-macOS et Windows ARM64 reste non validée.
+AppleClang et le NDK Android. La validation 0.3.0 consignée couvre Windows x64,
+Linux x64 et Android arm64 (exécutée sur un Meta Quest 3) ; l'exécution macOS et
+Windows ARM64 reste non validée.
 
 ```sh
 git clone https://github.com/MrMybal/CySokl.git

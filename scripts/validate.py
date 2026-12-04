@@ -6,7 +6,8 @@ measurement run.
     python scripts/validate.py                 # everything available on this host
     python scripts/validate.py --quick         # policy + one Release config + install check
     python scripts/validate.py --wsl           # (Windows) also run the Linux matrix inside WSL
-    python scripts/validate.py --android       # also cross-compile for Android arm64 (NDK)
+    python scripts/validate.py --android       # also Android arm64 (NDK), static and shared prefixes,
+                                               # tests run on a connected device
 
 Exit code 0 only if every step passed. Zero network access.
 """
@@ -247,8 +248,11 @@ def main() -> int:
     if args.wsl and platform.system() == "Windows":
         report.step("WSL Linux matrix", lambda: run_wsl(args))
     if args.android:
-        report.step("Android arm64 cross-compile + install",
-                    lambda: cy.run([sys.executable, str(ROOT / "scripts" / "build_android.py")], env))
+        # Both installed prefixes (static and shared); the tests run on a connected device, if any.
+        android = [sys.executable, str(ROOT / "scripts" / "build_android.py"), "--run-tests"]
+        report.step("Android arm64 static: build + install + on-device tests", lambda: cy.run(android, env))
+        report.step("Android arm64 shared: build + install + on-device tests",
+                    lambda: cy.run(android + ["--shared"], env))
     return 0 if report.print() else 1
 
 

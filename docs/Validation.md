@@ -48,8 +48,10 @@ After the additions requested by Cyngine (`String`, `Parse`, `Path`, `FileSystem
 | `python scripts/validate_cyngine.py --wsl`: Clang 23.1.7, engine toolchain, Debug / Development / Test / Shipping, Windows and Linux | 12/12 in each of the 8 builds |
 | same with `--cyinsight-source` (trace on in Debug / Development / Test, as in the engine) | 13/13 in each of the 6 builds |
 | unity build of all sources (Clang 23.1.7, Windows and Linux) | builds, 12/12 |
+| `python scripts/build_android.py --run-tests`, NDK r27c clang 18, API 28, arm64-v8a, executed on a Meta Quest 3 (Android 14) | 14/14 executables, 139/139 test cases; prefix `build/install-android-arm64-v8a` |
+| same with `--shared` (`libcysokl.so`) | 15/15 executables (with `cysokl_shared_state_across_modules`), 143/143 test cases; prefix `build/install-android-arm64-v8a-shared` |
 
-Not re-run: Android, measurements.
+Not re-run: measurements.
 
 ## Jalon 4 re-validation — 2026-11-29
 

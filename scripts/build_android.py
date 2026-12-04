@@ -27,7 +27,9 @@ import build as cy  # noqa: E402  (scripts/build.py)
 ROOT = cy.ROOT
 TEST_BINARIES = [
     "cysokl_contracts", "cysokl_cpu_and_hash_regression", "cysokl_types_and_diag_regression",
-    "cysokl_containers_regression", "cysokl_no_exceptions_smoke", "cysokl_shared_state_across_modules",
+    "cysokl_containers_regression", "cysokl_foundation_regression", "cysokl_string_regression",
+    "cysokl_parse_regression", "cysokl_filesystem_regression", "cysokl_thread_regression",
+    "cysokl_no_exceptions_smoke", "cysokl_trace_disabled", "cysokl_shared_state_across_modules",
     "cysokl_example_CpuDetectAndHandles", "cysokl_example_InternedNamesAndUuid",
     "cysokl_example_ZeroAllocContainers",
 ]
